@@ -1,0 +1,2 @@
+@implementation CPView : CPObject
+@end

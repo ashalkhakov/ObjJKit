@@ -16,7 +16,11 @@ BUNDLE_NAME = ObjJKitTests
 ObjJKitTests_NEEDS_GUI = no
 ObjJKitTests_OBJC_FILES = \
 	OJParserTests.m \
-	OJQueriesTests.m
+	OJProjectTests.m \
+	OJQueriesTests.m \
+	OJSourceFileTests.m \
+	OJToolOutputTests.m \
+	OJToolchainTests.m
 
 # The mode's queries, the extension's: tested here, where the parser is.
 ObjJKitTests_RESOURCE_FILES = \

@@ -19,7 +19,9 @@ ObjectiveJ_NEEDS_GUI = yes
 ObjectiveJ_STANDARD_INSTALL = no
 
 ObjectiveJ_OBJC_FILES = \
-	OJUExtension.m
+	OJUBuildSystem.m \
+	OJUExtension.m \
+	OJUTestRunner.m
 ObjectiveJ_RESOURCE_FILES = \
 	Resources/LanguageInfo.plist \
 	Resources/highlights-objj.scm \

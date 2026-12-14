@@ -13,10 +13,13 @@ responsible for.
 
 - **ObjJKit**, the library: Objective-J parsed with
   [tree-sitter-objj](https://github.com/enquora-net/tree-sitter-objj)
-  (`OJParser`, `OJSyntaxTree`, `OJQuery`).
+  (`OJParser`, `OJSyntaxTree`, `OJQuery`), a file's declarations
+  (`OJSourceFile`), a project (`OJProject`) and its toolchain's commands and
+  output (`OJToolchain`, `OJBuildOutput`, `OJTestOutput`).
 - **UDCodeExtension**, UDCode's Objective-J extension
   ([docs/UDCODE.md](docs/UDCODE.md)): `.j` files and Jakefiles coloured and
-  outlined.
+  outlined; a Cappuccino project built with its toolchain, its errors in
+  Issues, its OJUnit tests in the Test navigator.
 
 ## Building
 

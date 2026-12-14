@@ -1,0 +1,61 @@
+//
+//  OJProject.h
+//  ObjJKit
+//
+//  A folder that is a Cappuccino project: what its Info.plist, its Jakefile
+//  and its files say of it.
+//
+
+#import <Foundation/Foundation.h>
+#import <ObjJKit/OJDefines.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, OJProjectKind) {
+    OJProjectKindApplication,
+    OJProjectKindFramework,
+};
+
+@interface OJProject : NSObject
+
+/// The project @a folder is; nil: it is no Cappuccino project (it has no
+/// Info.plist of Cappuccino's, or neither a Jakefile nor a main file).
++ (nullable instancetype)projectAtURL:(NSURL *)folder;
+- (instancetype)init NS_UNAVAILABLE;
+
+@property (nonatomic, readonly, copy) NSURL *folderURL;
+@property (nonatomic, readonly) OJProjectKind kind;
+/// Its Info.plist's CPBundleName, else its folder's name.
+@property (nonatomic, readonly, copy) NSString *name;
+@property (nonatomic, readonly, copy, nullable) NSString *principalClass;
+
+/// Absolute paths, nil where it has none.
+@property (nonatomic, readonly, copy, nullable) NSString *jakefilePath;
+@property (nonatomic, readonly, copy, nullable) NSString *mainFilePath;
+/// Its pages, as its folder names them: index.html, and the one that loads
+/// its sources as they are (index-debug.html, else index.html).
+@property (nonatomic, readonly, copy, nullable) NSString *page;
+@property (nonatomic, readonly, copy, nullable) NSString *debugPage;
+
+/// The folders its frameworks are in (absolute, those that are there):
+/// package.json's objj-debug-frameworks and objj-frameworks, else
+/// Frameworks/Debug and Frameworks.
+@property (nonatomic, readonly, copy) NSArray<NSString *> *frameworkFolders;
+/// Its own Objective-J files (absolute, sorted): not its frameworks', its
+/// build's or its packages'.
+@property (nonatomic, readonly, copy) NSArray<NSString *> *sourceFiles;
+/// Its test files: those of sourceFiles in Test or Tests named …Test.j.
+@property (nonatomic, readonly, copy) NSArray<NSString *> *testFiles;
+
+/// The toolchain its settings name (.udcode/settings.json's
+/// "cappuccino": { "toolchain": … }); nil: they name none.
+@property (nonatomic, readonly, copy, nullable) NSString *toolchainName;
+
+/// The file an @import names, from @a file (nil: from the folder): a local
+/// one ("File.j") beside the importing file, a framework's
+/// (<AppKit/CPView.j>) in the framework folders. nil: no such file.
+- (nullable NSString *)pathOfImport:(NSString *)name framework:(BOOL)framework fromFile:(nullable NSString *)file;
+
+@end
+
+NS_ASSUME_NONNULL_END

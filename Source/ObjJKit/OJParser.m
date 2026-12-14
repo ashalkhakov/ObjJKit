@@ -143,9 +143,10 @@ static void OJCollectErrors(TSNode node, NSMutableArray<NSValue *> *ranges) {
         matchIndex++;
     }
     ts_query_cursor_delete(cursor);
-    [captures sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(OJCapture *a, OJCapture *b) {
+    [captures sortUsingComparator:^NSComparisonResult(OJCapture *a, OJCapture *b) {
         if (a.range.location != b.range.location) return a.range.location < b.range.location ? NSOrderedAscending : NSOrderedDescending;
         if (a.range.length != b.range.length) return a.range.length > b.range.length ? NSOrderedAscending : NSOrderedDescending;
+        if (a.matchIndex != b.matchIndex) return a.matchIndex < b.matchIndex ? NSOrderedAscending : NSOrderedDescending;
         return NSOrderedSame;
     }];
     return captures;

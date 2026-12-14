@@ -77,7 +77,8 @@ There are four parts:
   class); its Jakefile, if it has one; its main file and its pages
   (`index.html`, `index-debug.html`); the folders its frameworks are in
   (`Frameworks`, `Frameworks/Debug`, `package.json`'s `objj-frameworks`);
-  its source files and its test files (`Tests/*Test.j`).
+  its source files and its test files (`…Test.j` in `Test` or `Tests`);
+  the toolchain its settings name.
 - **Decides:** whether a folder is a Cappuccino project (`+projectAtURL:`
   answers nil for any other); which kind it is (application, framework);
   which file an `@import` names, local (`"File.j"`) or a framework's
@@ -89,9 +90,10 @@ There are four parts:
 - **Knows:** its name (`node`, `go`) and what the user calls it; where its
   tools are (a project's `node_modules/.bin`, then PATH and npm's global
   folder; the `cappuccino` binary); its version.
-- **Decides:** whether it is installed; whether it builds a given project;
-  which toolchain a project uses (`+toolchainForProject:`: the settings',
-  else the first installed that builds it).
+- **Decides:** whether it is installed; whether it builds a given project
+  (the project is of its kind and its tools for it are there); which
+  toolchain a project uses (`+toolchainForProject:`: the settings', else
+  the first that builds it).
 - **Does:** gives the command line for each thing done to a project: build
   (debug or release), clean, run its tests (all, some files, one test),
   serve it on a port, make a project or a class from a template. Lists its
@@ -108,8 +110,9 @@ There are four parts:
 - **Know:** the format of one tool's output.
 - **Do:** read a line and answer what it says, or nothing: `OJBuildOutput`
   an `OJIssue` (file, line, column, severity, message); `OJTestOutput` an
-  `OJTestEvent` (a suite or a test started, passed, failed, with the
-  failure's message and place).
+  `OJTestEvent` (a suite started, a test failed with its message, the run
+  ended), and whether its tool names the tests that pass (ojtest does not:
+  what ran and was not said to fail passed).
 - **Collaborate with:** `OJToolchain`, which makes them.
 
 ### OJTemplate — information holder
@@ -126,14 +129,13 @@ There are four parts:
 
 ### OJSourceFile — information holder
 
-- **Knows:** its URL, its text and its tree; what it declares
+- **Knows:** its path, its text and its tree; what it declares
   (`OJDeclaration`s) and what it imports; the selectors it sends and the
-  names it uses, each with its range.
+  names it uses, each with its range; which line an index is on.
 - **Decides:** what is at a position (a class's name, a message's selector,
   a variable) and what is in scope there (the method's parameters and
-  locals, the class's instance variables).
-- **Does:** takes its text anew and brings its tree and declarations up to
-  date.
+  locals, the class's instance variables); which class is its test case
+  (the one named as the file, as OJUnit runs it).
 - **Collaborates with:** `OJParser`, `OJDeclaration`.
 
 ### OJDeclaration — information holder

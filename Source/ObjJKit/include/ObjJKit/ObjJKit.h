@@ -7,3 +7,7 @@
 
 #import <ObjJKit/OJDefines.h>
 #import <ObjJKit/OJParser.h>
+#import <ObjJKit/OJProject.h>
+#import <ObjJKit/OJSourceFile.h>
+#import <ObjJKit/OJToolOutput.h>
+#import <ObjJKit/OJToolchain.h>

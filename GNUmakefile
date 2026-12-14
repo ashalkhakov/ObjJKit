@@ -31,7 +31,11 @@ endif
 
 ObjJKit_NEEDS_GUI = no
 ObjJKit_OBJC_FILES = \
-	Source/ObjJKit/OJParser.m
+	Source/ObjJKit/OJParser.m \
+	Source/ObjJKit/OJProject.m \
+	Source/ObjJKit/OJSourceFile.m \
+	Source/ObjJKit/OJToolOutput.m \
+	Source/ObjJKit/OJToolchain.m
 
 # The tree-sitter runtime (ThirdParty/tree-sitter, MIT) and the Objective-J
 # grammar (ThirdParty/tree-sitter-objj, MIT; Scripts/update-grammar.sh
@@ -45,6 +49,10 @@ ObjJKit_C_FILES = \
 ObjJKit_HEADER_FILES = \
 	OJDefines.h \
 	OJParser.h \
+	OJProject.h \
+	OJSourceFile.h \
+	OJToolOutput.h \
+	OJToolchain.h \
 	ObjJKit.h
 
 ObjJKit_HEADER_FILES_DIR = Source/ObjJKit/include/ObjJKit

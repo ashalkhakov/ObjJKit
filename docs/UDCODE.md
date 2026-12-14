@@ -22,3 +22,29 @@ The grammar is tree-sitter-objj, compiled into ObjJKit's library
 Syntax errors are not marked in the editor: the grammar does not read all
 of Objective-J (a method with no return type, a parameter with no type,
 `@ref` as a type).
+
+## A Cappuccino project
+
+A folder with Cappuccino's `Info.plist` (its keys are `CP…`) and a Jakefile
+or a `main.j` is a Cappuccino project (`OJProject`), and UDCode's build
+system for it is the extension's (`OJUBuildSystem`, "Cappuccino"). Its
+commands are its toolchain's (`OJToolchain`): the one
+`.udcode/settings.json` names,
+
+    { "cappuccino": { "toolchain": "node" } }
+
+else the first whose tools are there. `node` is Cappuccino 1.x, npm's
+`@objj/cappuccino`: `jake`, `ojtest` and `node`, looked for in the
+project's `node_modules/.bin`, then on `PATH` and where npm puts global
+packages' commands.
+
+| | |
+|---|---|
+| Debug › Build | `jake`, in the project's folder |
+| Debug › Clean | `jake clean` |
+| Issues | the compiler's errors and warnings (`ERROR line 18 in file:…`), each at its line and column. UDCode reads a build system's own lines from the version that has `-[UDBuildSystem readLine:inFolder:diagnostic:path:]`; before it they are in the build's log only |
+| Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources |
+| Running tests | `ojtest` with the files, or `File.j:testName` for single tests. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
+
+The project's own settings (`"build"`, `"clean"`, `"test"`) replace any of
+these, as in every UDCode project.

@@ -4,6 +4,7 @@
 //
 
 #import "OJUExtension.h"
+#import "OJUBuildSystem.h"
 #import <ObjJKit/ObjJKit.h>
 
 NSString *const OJUObjectiveJMode = @"objj";
@@ -14,6 +15,10 @@ NSString *const OJUObjectiveJMode = @"objj";
 }
 
 - (void)extensionWillUnload:(NSBundle *)bundle {
+}
+
+- (NSArray<Class> *)buildSystemClasses {
+    return @[ [OJUBuildSystem class] ];
 }
 
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {

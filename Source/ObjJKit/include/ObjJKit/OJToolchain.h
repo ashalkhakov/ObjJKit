@@ -1,0 +1,79 @@
+//
+//  OJToolchain.h
+//  ObjJKit
+//
+//  A Cappuccino toolchain: where its tools are, and the command line for
+//  each thing done to a project. Everything that differs between the
+//  toolchains is behind these methods, a subclass a toolchain.
+//
+
+#import <Foundation/Foundation.h>
+#import <ObjJKit/OJDefines.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+@class OJProject, OJBuildOutput, OJTestOutput;
+
+@interface OJToolchain : NSObject
+
+/// The toolchains, in the order they are tried.
++ (NSArray<Class> *)classes;
+/// The one @a project uses: the one its settings name, else the first
+/// that builds it; nil: none.
++ (nullable OJToolchain *)toolchainForProject:(OJProject *)project;
+/// The same, its tools looked for in @a folders and no others.
++ (nullable OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders;
+/// The first installed, for what is done without a project (making one).
++ (nullable OJToolchain *)installedToolchain;
+
+/// Where tools are looked for: PATH's folders, then those npm installs
+/// its global packages' commands in.
++ (NSArray<NSString *> *)defaultToolFolders;
+
+/// Its name in the settings ("node"), and as the user knows it.
++ (NSString *)name;
++ (NSString *)displayName;
+
+- (instancetype)initWithToolFolders:(NSArray<NSString *> *)folders;
+- (instancetype)init NS_UNAVAILABLE;
+
+@property (nonatomic, readonly, copy) NSArray<NSString *> *toolFolders;
+/// The tool named @a name: @a project's own (its node_modules/.bin), else
+/// the first in the tool folders; nil: it is nowhere.
+- (nullable NSString *)pathOfTool:(NSString *)name forProject:(nullable OJProject *)project;
+
+// Each says (subclasses):
+
+/// Whether its tools are on this machine.
+@property (nonatomic, readonly, getter=isInstalled) BOOL installed;
+/// What its tool says its version is; nil: it is not installed.
+@property (nonatomic, readonly, copy, nullable) NSString *version;
+/// Whether @a project is one of its kind and its tools for it are there.
+- (BOOL)buildsProject:(OJProject *)project;
+
+/// Command lines, each a program and its arguments, run in the project's
+/// folder; nil: it has none for that.
+- (nullable NSArray<NSString *> *)buildCommandForProject:(OJProject *)project;
+- (nullable NSArray<NSString *> *)cleanCommandForProject:(OJProject *)project;
+/// @a files (absolute) run whole, and of @a tests' files (absolute) the
+/// tests named; both nil: all the project's tests.
+- (nullable NSArray<NSString *> *)testCommandForProject:(OJProject *)project
+                                                  files:(nullable NSArray<NSString *> *)files
+                                                  tests:(nullable NSDictionary<NSString *, NSArray<NSString *> *> *)tests;
+/// Serves the project's folder at http://127.0.0.1:<port>/ until it is ended.
+- (nullable NSArray<NSString *> *)serveCommandForProject:(OJProject *)project port:(NSUInteger)port;
+
+/// The readers of its tools' output, each new.
+- (OJBuildOutput *)buildOutput;
+- (OJTestOutput *)testOutput;
+
+@end
+
+/// Cappuccino 1.x, npm's @objj/cappuccino: jake, ojtest, capp.
+@interface OJNodeToolchain : OJToolchain
+@end
+
+/// @a command as one line a POSIX shell (and MSYS2's) reads as its words.
+OBJJKIT_EXPORT NSString *OJShellCommandLine(NSArray<NSString *> *command);
+
+NS_ASSUME_NONNULL_END
