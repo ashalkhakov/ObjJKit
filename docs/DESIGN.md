@@ -1,0 +1,256 @@
+# Design
+
+ObjJKit's objects are designed by their responsibilities, after Wirfs-Brock
+and Wilkerson: each object has a role, knows some things, decides some
+things, does some things, and works with a few others. This document has the
+roles, where each kind of responsibility goes, and a card for each main
+object.
+
+There are four parts:
+
+- **ObjJKit**, a library (Foundation only, prefix `OJ`): a Cappuccino
+  project, its toolchain, its sources as an index of what they declare, and
+  what the tools print, read.
+- **objj-lsp**, a tool: the Objective-J language server, over ObjJKit's
+  index.
+- **objj-dap**, a tool: the debug adapter, between UDCode and the browser
+  the application runs in.
+- **Objective-J**, the UDCode extension (`UDCodeExtension/`, prefix `OJU`):
+  the language mode, and UDCode's build system, test runner and debugger for
+  a Cappuccino project.
+
+## Roles
+
+| Role | Here |
+|---|---|
+| **Information holder** | `OJProject`, `OJSourceFile`, `OJDeclaration` (a class, protocol, method, instance variable, function or global), `OJTemplate`, `OJIssue` (a tool's error or warning), `OJTestEvent`. |
+| **Structurer** | `OJSourceIndex`: the files and what they declare, by name and by selector. `OJWorkspace` (objj-lsp): the open documents over the folder's files. |
+| **Service provider** | `OJToolchain` and its subclasses (`OJNodeToolchain`, `OJGoToolchain`), `OJBuildOutput`, `OJTestOutput`, the language server's answers (`OJCompletion`, `OJNavigation`, `OJRenaming`). |
+| **Coordinator** | `OJLanguageServer` (a request to the object that answers it), `OJDebugAdapter` (a debugging session: the editor's requests and the browser's events). |
+| **Controller** | The extension's sheets (`OJUNewProjectSheet`, `OJUNewClassSheet`): they show templates and send the toolchain's command. |
+| **Interfacer** | `OJParser` (tree-sitter-objj), `OJMessageStream` (LSP's and DAP's framed JSON on standard input and output), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
+
+## Where responsibilities go
+
+- **The tools do the work.** Building, testing, scaffolding and serving are
+  the toolchain's own commands. ObjJKit says which command, runs it through
+  UDCode, and reads what it prints. Nothing of a tool is reimplemented.
+- **Which toolchain** is `OJToolchain`'s to decide, and nothing else asks.
+  A project's settings can name it (`"cappuccino": { "toolchain": "node" }`
+  in `.udcode/settings.json`); otherwise it is the first one installed that
+  the project can be built with. Everything that differs between the
+  toolchains (where the tools are, the command lines, the output's format,
+  the templates) is behind `OJToolchain`'s methods, one subclass per
+  toolchain.
+- **What a folder is** (a Cappuccino application, a framework, neither) is
+  `OJProject`'s to decide, from its `Info.plist`, its Jakefile and its
+  sources.
+- **What the sources declare** is read by tree-sitter-objj and nothing
+  else: the editor's colours and outline (the grammar's queries, in
+  process), and the index (`OJParser`, in objj-lsp and wherever tests are
+  looked for). No regular expressions over source text.
+- **Making and finding** are the owning class's: `+[OJProject
+  projectAtURL:]`, `+[OJToolchain toolchainForProject:]`, `-[OJSourceIndex
+  declarationsNamed:]`. A declaration answers for itself: its range, its
+  selector, its completion text, its documentation comment.
+- **A tool's output** is read a line at a time by the object for that tool
+  (`OJBuildOutput`, `OJTestOutput`), which the toolchain makes: the
+  toolchain knows its own tools' formats.
+- **UDCode's side** is thin. `OJUBuildSystem`, `OJUTestRunner` and
+  `OJUBrowserDebugger` are UDCode's subclasses and only carry questions to
+  `OJProject` and `OJToolchain` and their answers back.
+- **User interface** is in XIBs: the sheets, the Editor menu's items.
+- **Free C functions** only for value arithmetic: positions between UTF-8
+  bytes (tree-sitter's) and UTF-16 units (LSP's), a path made relative.
+
+## Cards: ObjJKit
+
+### OJProject — information holder
+
+- **Knows:** its folder; its `Info.plist` (the bundle's name, its principal
+  class); its Jakefile, if it has one; its main file and its pages
+  (`index.html`, `index-debug.html`); the folders its frameworks are in
+  (`Frameworks`, `Frameworks/Debug`, `package.json`'s `objj-frameworks`);
+  its source files and its test files (`Tests/*Test.j`).
+- **Decides:** whether a folder is a Cappuccino project (`+projectAtURL:`
+  answers nil for any other); which kind it is (application, framework);
+  which file an `@import` names, local (`"File.j"`) or a framework's
+  (`<AppKit/CPView.j>`).
+- **Collaborates with:** `OJToolchain`.
+
+### OJToolchain — service provider
+
+- **Knows:** its name (`node`, `go`) and what the user calls it; where its
+  tools are (a project's `node_modules/.bin`, then PATH and npm's global
+  folder; the `cappuccino` binary); its version.
+- **Decides:** whether it is installed; whether it builds a given project;
+  which toolchain a project uses (`+toolchainForProject:`: the settings',
+  else the first installed that builds it).
+- **Does:** gives the command line for each thing done to a project: build
+  (debug or release), clean, run its tests (all, some files, one test),
+  serve it on a port, make a project or a class from a template. Lists its
+  templates. Makes the readers of its tools' output.
+- **Collaborates with:** `OJProject`, `OJBuildOutput`, `OJTestOutput`,
+  `OJTemplate`.
+- **Subclasses:** `OJNodeToolchain` (Cappuccino 1.x: `jake`, `ojtest`,
+  `capp gen`; serving by a script of ObjJKit's own run by `node`, which
+  that toolchain always has). `OJGoToolchain` (Cappuccino 2: `cappuccino
+  build`, `serve`, `scaffold`).
+
+### OJBuildOutput, OJTestOutput — service providers
+
+- **Know:** the format of one tool's output.
+- **Do:** read a line and answer what it says, or nothing: `OJBuildOutput`
+  an `OJIssue` (file, line, column, severity, message); `OJTestOutput` an
+  `OJTestEvent` (a suite or a test started, passed, failed, with the
+  failure's message and place).
+- **Collaborate with:** `OJToolchain`, which makes them.
+
+### OJTemplate — information holder
+
+- **Knows:** its name, what it makes (a project, a class), its description,
+  the values it asks for.
+
+### OJParser — interfacer
+
+- **Does:** parses Objective-J text with tree-sitter-objj into a tree, and
+  again after an edit, incrementally; runs the grammar's queries; says
+  where the syntax errors are.
+- **Collaborates with:** `OJSourceFile`.
+
+### OJSourceFile — information holder
+
+- **Knows:** its URL, its text and its tree; what it declares
+  (`OJDeclaration`s) and what it imports; the selectors it sends and the
+  names it uses, each with its range.
+- **Decides:** what is at a position (a class's name, a message's selector,
+  a variable) and what is in scope there (the method's parameters and
+  locals, the class's instance variables).
+- **Does:** takes an edit of its text and brings its tree and declarations
+  up to date.
+- **Collaborates with:** `OJParser`, `OJDeclaration`.
+
+### OJDeclaration — information holder
+
+- **Knows:** its kind (class, category, protocol, method, instance
+  variable, accessor, function, global, typedef), its name or selector, its
+  file and range, its owner (a method's class), a class's superclass and
+  protocols, a method's parameters and return type, the comment above it.
+- **Decides:** how it reads as a completion (a method as its selector's
+  parts with placeholders) and as a hover (its signature and comment).
+
+### OJSourceIndex — structurer
+
+- **Knows:** the project's source files and its frameworks' (found as
+  `OJProject` says), each read when first asked for; every declaration by
+  name and by selector; who imports whom.
+- **Decides:** which declarations a name or selector at a position can mean
+  (a message to `self` or `super` or to a class by name is that class's and
+  its superclasses'; to anything else, every class's method of that
+  selector); what a class has, inherited members included; where a name is
+  used.
+- **Does:** adds, changes and removes files as they change on disk or in an
+  editor.
+- **Collaborates with:** `OJProject`, `OJSourceFile`.
+
+## Cards: objj-lsp
+
+### OJLanguageServer — coordinator
+
+- **Knows:** the client's capabilities, the workspace.
+- **Does:** takes each LSP request and notification and hands it to the
+  object that answers: document changes to `OJWorkspace`; completion to
+  `OJCompletion`; definition, references, hover, document and workspace
+  symbols to `OJNavigation`; rename to `OJRenaming`. Publishes a document's
+  diagnostics when it changes.
+- **Collaborates with:** `OJMessageStream`, `OJWorkspace`, the answers.
+
+### OJWorkspace — structurer
+
+- **Knows:** the folder's `OJProject` and its `OJSourceIndex`; the open
+  documents, whose text is the editor's and not the file's.
+- **Does:** applies a document's edits to its `OJSourceFile`; gives a
+  document's diagnostics (its syntax errors, an import that names no file,
+  a class implemented with no such superclass).
+
+### OJCompletion, OJNavigation, OJRenaming — service providers
+
+- **OJCompletion:** what can be typed at a position: after `[receiver `, the
+  receiver's methods; after `@import <`, frameworks and their files; a
+  class's name; what is in scope.
+- **OJNavigation:** where the name at a position is declared, where it is
+  used, what it is (hover), a file's symbols and the workspace's.
+- **OJRenaming:** whether the name at a position can be renamed (a class,
+  a method's selector, an instance variable, a local; nothing of a
+  framework's) and the edits that rename it everywhere.
+- **Collaborate with:** `OJSourceIndex`, `OJSourceFile`.
+
+### OJMessageStream — interfacer
+
+- **Does:** reads and writes messages framed with `Content-Length` on
+  standard input and output, as JSON. LSP's and DAP's framing is the same;
+  both tools use it.
+
+## Cards: objj-dap
+
+### OJDebugAdapter — coordinator
+
+- **Knows:** the session: the project's folder and the URL it is served at,
+  the breakpoints asked for, the threads, frames and variables handed out.
+- **Decides:** which file a script's URL is, and back (the served URL and
+  the folder); which of the browser's pauses are the user's (a breakpoint,
+  a step, an exception) and which are passed over.
+- **Does:** answers DAP requests (launch, breakpoints, continue and step,
+  stack, scopes, variables, evaluate, disconnect) by asking the browser,
+  and turns the browser's events into DAP's.
+- **Collaborates with:** `OJMessageStream`, `OJBrowser`.
+
+### OJBrowser — interfacer
+
+- **Knows:** which browsers that speak the Chrome DevTools Protocol are on
+  this machine (Chrome, Chromium, Edge) and where.
+- **Does:** starts one on a page with a profile of its own and remote
+  debugging on, connects to the page, sends commands and delivers events,
+  and ends the browser with the session.
+
+## Cards: Objective-J, the UDCode extension
+
+The mode is `objj`: `.j` files and files named `Jakefile` or ending in
+`.jake`. An extension's window parts (the Editor menu's items) are active
+where the folder is a Cappuccino project
+(`workspaceContains:Info.plist`, then `OJProject`'s say).
+
+### OJUExtension — interfacer
+
+- **Does:** answers UDCode (`UDExtension`): the grammar; `objj-lsp`'s
+  command; its build system, debugger and test runners; the Editor menu's
+  items, from `OJUMenu.xib` (New Cappuccino Project…, New Class…).
+
+### OJUBuildSystem — interfacer (UDBuildSystem)
+
+- **Does:** says whether it builds a folder (`OJProject` says), and gives
+  UDCode the toolchain's build and clean commands, what Run starts, and its
+  test runners. Reads the build's lines with the toolchain's
+  `OJBuildOutput`.
+- **Collaborates with:** `OJProject`, `OJToolchain`.
+
+### OJUTestRunner — interfacer (UDTestRunner)
+
+- **Does:** adds the project's suites and tests to UDCode's catalog (the
+  test files' `OJTestCase` subclasses and their `test…` methods, from
+  `OJSourceFile`); gives the toolchain's command for some tests or all;
+  reads the run's lines with `OJTestOutput` and marks the catalog.
+- **Collaborates with:** `OJProject`, `OJToolchain`, `OJSourceFile`.
+
+### OJUBrowserDebugger — interfacer (UDDebugger)
+
+- **Does:** names `objj-dap` as its adapter and gives its launch arguments:
+  the project's folder, the toolchain's serve command and the page to open.
+  Run Without Debugging is the same launch, without breakpoints.
+
+### OJUNewProjectSheet, OJUNewClassSheet — controllers
+
+- **Do:** show the toolchain's templates and the values one asks for (a
+  name, a folder; a class's name and superclass), run the toolchain's
+  command, and open what it made. Each has its XIB.
+- **Collaborate with:** `OJToolchain`, `OJTemplate`, UDCode's workbench.
