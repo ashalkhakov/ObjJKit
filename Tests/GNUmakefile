@@ -43,7 +43,10 @@ ObjJKitTests_RESOURCE_FILES = \
 	../UDCodeExtension/Resources/outline-objj.scm
 ObjJKitTests_INCLUDE_DIRS = -I../Source/ObjJKit/include -I. -I../Source/objj-lsp -I../Source/objj-dap
 ObjJKitTests_LIB_DIRS = -L../obj
-ObjJKitTests_OBJC_LIBS += -lObjJKit -lLSPServerKit -lXCTest
+ObjJKitTests_OBJC_LIBS += -lObjJKit -lLSPServerKit -lXCTest -ldispatch
+ifneq ($(filter mingw% windows%,$(GNUSTEP_TARGET_OS)),)
+ObjJKitTests_OBJC_LIBS += -lws2_32
+endif
 
 ADDITIONAL_OBJCFLAGS += -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 \
 	-fconstant-string-class=NSConstantString -fobjc-exceptions -Wall -Wno-unused-parameter
