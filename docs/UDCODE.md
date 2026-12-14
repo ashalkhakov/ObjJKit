@@ -40,7 +40,7 @@ Foundation and AppKit without their sources.
 | Hover | the declaration as it is written (`- (void)setFrame:(CGRect)aFrame display:(BOOL)shouldDisplay`), its class, its framework's file or the comment above it |
 | Rename | a selector (part for part), a class, a function, an instance variable, a variable, in every file of the project. What a framework declares is not renamed |
 | Symbols | a file's (Outline uses the grammar's), and the project's by name (Open Quickly's symbols) |
-| Diagnostics | an `@import` that names no file, a superclass no file or framework declares |
+| Diagnostics | an `@import` that names no file, a superclass no file or framework declares (ojtest's own classes, `OJTestCase` and the rest of OJUnit, are read from its package: test files use them unimported) |
 
 ## A Cappuccino project
 
@@ -115,4 +115,11 @@ The Editor menu has the extension's commands:
   class of the project's own is imported). The file, `<Name>.j`, goes in
   the project's folder and opens in a tab. A test case's name ends in
   `Test` and its file goes in `Test`, where ojtest and the Test navigator
-  find it.
+  find it; the Jakefile's list of every `.j` file
+  (`new FileList("**/*.j")`, as capp's templates write it) gets
+  `.exclude("Test/**")`, since jake compiles what is listed and a test
+  case's superclass is ojtest's, not the app's. A Jakefile that lists its
+  sources another way is left as it is.
+
+In both dialogs what is wrong with a field is said in red under it, and
+Create is there only for what can be made.

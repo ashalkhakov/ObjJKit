@@ -82,25 +82,33 @@
     OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
     OJUNewClassDialog *dialog = [[OJUNewClassDialog alloc] initWithProject:project templates:[OJTemplate classTemplates]];
     XCTAssertNotNil(dialog.window, @"OJUNewClass.xib");
-    for (id outlet in @[ @"templatePopUp", @"summaryField", @"nameField", @"superclassField", @"problemField", @"createButton" ]) {
+    for (id outlet in @[ @"templatePopUp", @"summaryField", @"nameField", @"nameProblemField", @"superclassField", @"superclassProblemField", @"createButton" ]) {
         XCTAssertNotNil([dialog valueForKey:outlet], @"%@", outlet);
     }
     XCTAssertEqualObjects(dialog.templatePopUp.itemTitles, (@[ @"Class", @"View", @"View Controller", @"Window Controller", @"Test Case" ]));
     XCTAssertEqualObjects(dialog.summaryField.stringValue, @"A class of Foundation's CPObject.");
     XCTAssertEqualObjects([dialog.superclassField.cell placeholderString], @"CPObject");
-    XCTAssertFalse(dialog.createButton.enabled, @"no name yet");
-    XCTAssertEqualObjects(dialog.problemField.stringValue, @"");
+    XCTAssertFalse([dialog.createButton isEnabled], @"no name yet");
+    XCTAssertEqualObjects(dialog.nameProblemField.stringValue, @"");
 
     [self type:@"2nd" into:dialog.nameField];
-    XCTAssertFalse(dialog.createButton.enabled);
-    XCTAssertTrue(dialog.problemField.stringValue.length > 0);
+    XCTAssertFalse([dialog.createButton isEnabled]);
+    XCTAssertTrue(dialog.nameProblemField.stringValue.length > 0);
+    XCTAssertEqualObjects(dialog.superclassProblemField.stringValue, @"");
     [self type:@"Model" into:dialog.nameField];
-    XCTAssertTrue(dialog.createButton.enabled);
-    XCTAssertEqualObjects(dialog.problemField.stringValue, @"");
+    XCTAssertTrue([dialog.createButton isEnabled]);
+    XCTAssertEqualObjects(dialog.nameProblemField.stringValue, @"");
+    [self type:@"App Controller" into:dialog.superclassField];
+    XCTAssertFalse([dialog.createButton isEnabled]);
+    XCTAssertEqualObjects(dialog.nameProblemField.stringValue, @"");
+    XCTAssertTrue(dialog.superclassProblemField.stringValue.length > 0, @"under the field it is about");
+    [self type:@"" into:dialog.superclassField];
+    XCTAssertTrue([dialog.createButton isEnabled]);
+    XCTAssertEqualObjects(dialog.superclassProblemField.stringValue, @"");
     [dialog.templatePopUp selectItemAtIndex:4];
     [dialog templateChanged:dialog.templatePopUp];
     XCTAssertEqualObjects([dialog.superclassField.cell placeholderString], @"OJTestCase");
-    XCTAssertFalse(dialog.createButton.enabled, @"a test case's name ends in Test");
+    XCTAssertFalse([dialog.createButton isEnabled], @"a test case's name ends in Test");
     [dialog.templatePopUp selectItemAtIndex:0];
     [dialog templateChanged:dialog.templatePopUp];
 
@@ -116,7 +124,7 @@
     [self type:@"Model" into:again.nameField];
     [again create:nil];
     XCTAssertNil(again.madeFile);
-    XCTAssertEqualObjects(again.problemField.stringValue, @"Model.j is there already.");
+    XCTAssertEqualObjects(again.nameProblemField.stringValue, @"Model.j is there already.");
 }
 
 - (void)testANewProjectIsWhatTheToolchainMakes {
@@ -124,12 +132,12 @@
     OJToolchain *toolchain = [[OJNodeToolchain alloc] initWithToolFolders:@[ tools ]];
     OJUNewProjectDialog *none = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain location:self.folder];
     XCTAssertNotNil(none.window, @"OJUNewProject.xib");
-    for (id outlet in @[ @"templatePopUp", @"summaryField", @"nameField", @"locationField", @"problemField", @"createButton" ]) {
+    for (id outlet in @[ @"templatePopUp", @"summaryField", @"templateProblemField", @"nameField", @"nameProblemField", @"locationField", @"problemField", @"createButton" ]) {
         XCTAssertNotNil([none valueForKey:outlet], @"%@", outlet);
     }
     XCTAssertEqualObjects(none.locationField.stringValue, self.folder);
-    XCTAssertFalse(none.createButton.enabled);
-    XCTAssertEqualObjects(none.problemField.stringValue, @"Cappuccino 1 (Node) has no templates.");
+    XCTAssertFalse([none.createButton isEnabled]);
+    XCTAssertEqualObjects(none.templateProblemField.stringValue, @"Cappuccino 1 (Node) has no templates.");
 #if !defined(_WIN32)
     // capp as it is: its templates listed, a project's folder made
     NSString *capp = [tools stringByAppendingPathComponent:@"capp"];
@@ -142,12 +150,14 @@
     XCTAssertNotNil(dialog.window);
     XCTAssertEqualObjects(dialog.templatePopUp.itemTitles, (@[ @"Application", @"NibApplication" ]));
     XCTAssertTrue(dialog.summaryField.stringValue.length > 0);
-    XCTAssertFalse(dialog.createButton.enabled, @"no name yet");
+    XCTAssertFalse([dialog.createButton isEnabled], @"no name yet");
     [self type:@"a/b" into:dialog.nameField];
-    XCTAssertFalse(dialog.createButton.enabled);
-    XCTAssertTrue(dialog.problemField.stringValue.length > 0);
+    XCTAssertFalse([dialog.createButton isEnabled]);
+    XCTAssertTrue(dialog.nameProblemField.stringValue.length > 0);
+    XCTAssertEqualObjects(dialog.templateProblemField.stringValue, @"");
     [self type:@"New" into:dialog.nameField];
-    XCTAssertTrue(dialog.createButton.enabled);
+    XCTAssertTrue([dialog.createButton isEnabled]);
+    XCTAssertEqualObjects(dialog.nameProblemField.stringValue, @"");
 
     [dialog.templatePopUp selectItemAtIndex:1];
     [dialog templateChanged:dialog.templatePopUp];

@@ -11,6 +11,7 @@
     if ((self = [super init])) {
         _project = folder ? [OJProject projectAtURL:[NSURL fileURLWithPath:folder]] : nil;
         _index = [[OJSourceIndex alloc] initWithProject:_project];
+        if (_project) _index.libraryFolders = [[OJToolchain toolchainForProject:_project] testLibraryFoldersForProject:_project];
     }
     return self;
 }

@@ -37,6 +37,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// The project's files are looked for again (one was added or removed).
 - (void)filesDidChange;
 
+/// Folders of sources that are not the project's and that its files use
+/// unimported (the test runner's: -[OJToolchain
+/// testLibraryFoldersForProject:]): what their .j files declare is declared,
+/// as a framework's of the folder's name (OJUnit).
+@property (nonatomic, copy) NSArray<NSString *> *libraryFolders;
+
 /// The frameworks' names ("AppKit"), and a framework's files as an @import
 /// names them after it ("CPView.j").
 @property (nonatomic, readonly, copy) NSArray<NSString *> *frameworkNames;

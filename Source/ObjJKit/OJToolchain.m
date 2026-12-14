@@ -218,6 +218,10 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
     return nil;
 }
 
+- (NSArray<NSString *> *)testLibraryFoldersForProject:(OJProject *)project {
+    return @[];
+}
+
 - (NSArray<NSString *> *)serveCommandForProject:(OJProject *)project port:(NSUInteger)port {
     return nil;
 }
@@ -306,6 +310,28 @@ static NSString *const OJNodeServer =
 - (NSString *)nameOfFile:(NSString *)path inProject:(OJProject *)project {
     NSString *folder = [project.folderURL.path stringByAppendingString:@"/"];
     return [path hasPrefix:folder] ? [path substringFromIndex:folder.length] : path;
+}
+
+- (NSArray<NSString *> *)testLibraryFoldersForProject:(OJProject *)project {
+    NSString *ojtest = [self pathOfTool:@"ojtest" forProject:project];
+    if (!ojtest) return @[];
+    // the package ojtest is of, as node finds it from the tool: beside it or
+    // above, on its own or as cappuccino's
+    NSArray<NSString *> *packages = @[ @"node_modules/@objj/ojtest", @"node_modules/@objj/cappuccino/node_modules/@objj/ojtest",
+                                       @"lib/node_modules/@objj/ojtest", @"lib/node_modules/@objj/cappuccino/node_modules/@objj/ojtest" ];
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *folder = ojtest.stringByResolvingSymlinksInPath.stringByDeletingLastPathComponent;
+    while (folder.length > 1) {
+        for (NSString *package in packages) {
+            NSString *library = [[folder stringByAppendingPathComponent:package] stringByAppendingPathComponent:@"Frameworks/OJUnit"];
+            BOOL directory = NO;
+            if ([files fileExistsAtPath:library isDirectory:&directory] && directory) return @[ library ];
+        }
+        NSString *above = folder.stringByDeletingLastPathComponent;
+        if ([above isEqualToString:folder]) break;
+        folder = above;
+    }
+    return @[];
 }
 
 - (NSArray<NSString *> *)testCommandForProject:(OJProject *)project files:(NSArray<NSString *> *)files

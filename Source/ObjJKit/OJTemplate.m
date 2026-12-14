@@ -60,26 +60,36 @@
 - (NSString *)problemWithProjectName:(NSString *)name {
     if (!name.length) return @"A project has a name.";
     if ([name hasPrefix:@"."] || [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:*?\"<>|"]].location != NSNotFound) {
-        return @"A project's name is its folder's: no / \\ : * ? \" < > | in it, and no . first.";
+        return @"No / \\ : * ? \" < > | in a project's name, and no dot first.";
     }
     return nil;
 }
 
-- (NSString *)problemWithClassName:(NSString *)name {
-    if (!name.length) return @"A class has a name.";
+static NSString *const OJNameRule = @"A class's name is letters, digits and _, and starts with a letter.";
+
+/// Whether @a name can name a class: letters, digits, _ and $, no digit first.
+static BOOL OJNamesAClass(NSString *name) {
     NSMutableCharacterSet *letters = [NSMutableCharacterSet characterSetWithCharactersInString:@"_$"];
     [letters formUnionWithCharacterSet:[NSCharacterSet characterSetWithRange:NSMakeRange('a', 26)]];
     [letters formUnionWithCharacterSet:[NSCharacterSet characterSetWithRange:NSMakeRange('A', 26)]];
     NSMutableCharacterSet *rest = [letters mutableCopy];
     [rest formUnionWithCharacterSet:[NSCharacterSet characterSetWithRange:NSMakeRange('0', 10)]];
-    if (![letters characterIsMember:[name characterAtIndex:0]]
-        || [name rangeOfCharacterFromSet:rest.invertedSet].location != NSNotFound) {
-        return @"A class's name is letters, digits and _, and starts with a letter.";
-    }
+    return name.length && [letters characterIsMember:[name characterAtIndex:0]]
+        && [name rangeOfCharacterFromSet:rest.invertedSet].location == NSNotFound;
+}
+
+- (NSString *)problemWithClassName:(NSString *)name {
+    if (!name.length) return @"A class has a name.";
+    if (!OJNamesAClass(name)) return OJNameRule;
     if (_testCase && (![name hasSuffix:@"Test"] || name.length == 4)) {
         return @"A test case's name ends in Test: ojtest runs the files named so.";
     }
     return nil;
+}
+
+- (NSString *)problemWithSuperclassName:(NSString *)name {
+    if (!name.length || OJNamesAClass(name)) return nil;
+    return OJNameRule;
 }
 
 - (NSString *)textForClassNamed:(NSString *)name superclassName:(NSString *)superclassName import:(NSString *)import {

@@ -107,4 +107,16 @@
     XCTAssertEqualObjects(OJShellCommandLine((@[ @"/my tools/jake", @"it's", @"" ])), @"'/my tools/jake' 'it'\\''s' ''");
 }
 
+- (void)testTheTestLibraryIsOjtestsOwn {
+    OJToolchain *toolchain = [[OJNodeToolchain alloc] initWithToolFolders:@[ self.tools ]];
+    XCTAssertEqualObjects([toolchain testLibraryFoldersForProject:self.project], @[], @"no ojtest");
+    [self installTools];
+    XCTAssertEqualObjects([toolchain testLibraryFoldersForProject:self.project], @[], @"no package beside the tool");
+    NSString *library = [self.tools.stringByDeletingLastPathComponent
+        stringByAppendingPathComponent:@"lib/node_modules/@objj/cappuccino/node_modules/@objj/ojtest/Frameworks/OJUnit"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:library withIntermediateDirectories:YES attributes:nil error:NULL];
+    XCTAssertEqualObjects([toolchain testLibraryFoldersForProject:self.project], @[ library.stringByResolvingSymlinksInPath ]);
+    XCTAssertEqualObjects([[[OJNodeToolchain alloc] initWithToolFolders:@[]] testLibraryFoldersForProject:self.project], @[]);
+}
+
 @end

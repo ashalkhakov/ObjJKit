@@ -39,14 +39,20 @@
     return [self.nameField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-/// What is typed, as the template takes it: its problem under the fields,
+- (NSString *)superclassName {
+    return [self.superclassField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+/// What is typed, as the template takes it: each field's problem under it,
 /// and Create only for what can be made.
 - (void)showWhatIsTyped {
     OJTemplate *template = self.template;
     NSString *name = self.name;
     NSString *problem = name.length ? [template problemWithClassName:name] : nil;
-    self.problemField.stringValue = problem ?: @"";
-    self.createButton.enabled = template && name.length && !problem;
+    NSString *superclassProblem = [template problemWithSuperclassName:self.superclassName];
+    self.nameProblemField.stringValue = problem ?: @"";
+    self.superclassProblemField.stringValue = superclassProblem ?: @"";
+    self.createButton.enabled = template && name.length && !problem && !superclassProblem;
 }
 
 - (IBAction)templateChanged:(id)sender {
@@ -77,12 +83,13 @@
 
 - (IBAction)create:(id)sender {
     [self showWhatIsTyped];
-    if (!self.createButton.enabled) return;
-    NSString *superclass = [self.superclassField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (![self.createButton isEnabled]) return;
+    NSString *superclass = self.superclassName;
     NSError *error = nil;
     _madeFile = [[_project addClassNamed:self.name superclassName:superclass.length ? superclass : nil template:self.template error:&error] copy];
     if (!_madeFile) {
-        self.problemField.stringValue = error.localizedDescription ?: @"";
+        NSTextField *field = error.code == OJErrorSuperclassName ? self.superclassProblemField : self.nameProblemField;
+        field.stringValue = error.localizedDescription ?: @"";
         return;
     }
     [self endWithResponse:NSModalResponseOK];

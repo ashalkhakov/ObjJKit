@@ -7,6 +7,7 @@
 #import "OJProject.h"
 #import "OJSourceFile.h"
 #import "OJCompiledFramework.h"
+#import "OJDeclarationPrivate.h"
 
 @interface OJUseInFile ()
 - (instancetype)initWithFile:(OJSourceFile *)file use:(OJUse *)use;
@@ -30,6 +31,7 @@
     NSMutableDictionary<NSString *, NSString *> *_texts;
     NSArray<OJCompiledFramework *> *_frameworks;
     NSArray<OJDeclaration *> *_frameworkDeclarations;
+    NSArray<OJSourceFile *> *_libraryFiles;
     NSDictionary<NSString *, NSArray<OJDeclaration *> *> *_byName;
     NSDictionary<NSString *, NSArray<OJDeclaration *> *> *_bySelector;
     NSArray<OJDeclaration *> *_declarations;
@@ -40,8 +42,40 @@
         _project = project;
         _files = [NSMutableDictionary dictionary];
         _texts = [NSMutableDictionary dictionary];
+        _libraryFolders = @[];
     }
     return self;
+}
+
+- (void)setLibraryFolders:(NSArray<NSString *> *)folders {
+    _libraryFolders = [folders copy] ?: @[];
+    _libraryFiles = nil;
+    _frameworkDeclarations = nil;
+    [self forgetWhatIsDeclared];
+}
+
+- (NSArray<OJSourceFile *> *)libraryFiles {
+    if (!_libraryFiles) {
+        NSMutableArray<OJSourceFile *> *files = [NSMutableArray array];
+        for (NSString *folder in _libraryFolders) {
+            NSArray<NSString *> *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder error:NULL];
+            for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+                if (![name.pathExtension isEqualToString:@"j"]) continue;
+                OJSourceFile *file = [OJSourceFile sourceFileAtPath:[folder stringByAppendingPathComponent:name]];
+                if (!file) continue;
+                // its folder's, as a framework's are their framework's
+                for (OJDeclaration *declaration in file.declarations) {
+                    for (OJDeclaration *each in [@[ declaration ] arrayByAddingObjectsFromArray:declaration.members]) {
+                        each.frameworkName = folder.lastPathComponent;
+                        each.frameworkFile = name;
+                    }
+                }
+                [files addObject:file];
+            }
+        }
+        _libraryFiles = [files copy];
+    }
+    return _libraryFiles;
 }
 
 // MARK: The project's files
@@ -129,6 +163,7 @@
         if (!_frameworkDeclarations) {
             NSMutableArray<OJDeclaration *> *theirs = [NSMutableArray array];
             for (OJCompiledFramework *framework in self.frameworks) [theirs addObjectsFromArray:framework.declarations];
+            for (OJSourceFile *file in self.libraryFiles) [theirs addObjectsFromArray:file.declarations];
             _frameworkDeclarations = [theirs copy];
         }
         [declarations addObjectsFromArray:_frameworkDeclarations];

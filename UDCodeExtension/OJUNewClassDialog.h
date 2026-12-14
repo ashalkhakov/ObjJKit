@@ -20,8 +20,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, weak) IBOutlet NSPopUpButton *templatePopUp;
 @property (nonatomic, weak) IBOutlet NSTextField *summaryField;
 @property (nonatomic, weak) IBOutlet NSTextField *nameField;
+/// What is wrong with the name, under it.
+@property (nonatomic, weak) IBOutlet NSTextField *nameProblemField;
 @property (nonatomic, weak) IBOutlet NSTextField *superclassField;
-@property (nonatomic, weak) IBOutlet NSTextField *problemField;
+/// What is wrong with the superclass, under it.
+@property (nonatomic, weak) IBOutlet NSTextField *superclassProblemField;
 @property (nonatomic, weak) IBOutlet NSButton *createButton;
 
 /// Shows it until it is created or cancelled.

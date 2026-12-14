@@ -46,14 +46,15 @@
     return [self.locationField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].stringByExpandingTildeInPath;
 }
 
-/// What is typed, as the template takes it: its problem under the fields,
+/// What is typed, as the template takes it: each field's problem under it,
 /// and Create only for what can be made.
 - (void)showWhatIsTyped {
     OJTemplate *template = self.template;
     NSString *name = self.name;
-    NSString *problem = !template ? [NSString stringWithFormat:@"%@ has no templates.", [[_toolchain class] displayName]]
-                      : name.length ? [template problemWithProjectName:name] : nil;
-    self.problemField.stringValue = problem ?: @"";
+    NSString *problem = template && name.length ? [template problemWithProjectName:name] : nil;
+    self.templateProblemField.stringValue = template ? @"" : [NSString stringWithFormat:@"%@ has no templates.", [[_toolchain class] displayName]];
+    self.nameProblemField.stringValue = problem ?: @"";
+    self.problemField.stringValue = @"";
     self.createButton.enabled = template && name.length && self.location.length && !problem;
 }
 
@@ -76,7 +77,7 @@
     NSString *location = self.location;
     if (location.length) panel.directoryURL = [NSURL fileURLWithPath:location isDirectory:YES];
     if ([panel runModal] != NSModalResponseOK || !panel.URLs.count) return;
-    self.locationField.stringValue = panel.URLs.firstObject.path;
+    self.locationField.stringValue = [(NSURL *)panel.URLs.firstObject path];
     [self showWhatIsTyped];
 }
 
@@ -95,12 +96,13 @@
 
 - (IBAction)create:(id)sender {
     [self showWhatIsTyped];
-    if (!self.createButton.enabled) return;
+    if (![self.createButton isEnabled]) return;
     NSError *error = nil;
     _madeProject = [_toolchain makeProjectAtPath:[self.location stringByAppendingPathComponent:self.name] template:self.template error:&error];
     if (!_madeProject) {
         NSString *said = error.localizedRecoverySuggestion;
-        self.problemField.stringValue = said.length ? [NSString stringWithFormat:@"%@\n%@", error.localizedDescription, said]
+        NSTextField *field = error.code == OJErrorFileExists ? self.nameProblemField : self.problemField;
+        field.stringValue = said.length ? [NSString stringWithFormat:@"%@\n%@", error.localizedDescription, said]
                                                     : error.localizedDescription ?: @"";
         return;
     }

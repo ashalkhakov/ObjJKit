@@ -86,16 +86,21 @@ There are four parts:
   answers nil for any other); which kind it is (application, framework);
   which file an `@import` names, local (`"File.j"`) or a framework's
   (`<AppKit/CPView.j>`); where a new class's file goes (beside its main
-  file; a test case with its tests) and what it imports.
+  file; a test case with its tests) and what it imports; what its
+  Jakefile's sources are without its tests' folder
+  (`-jakefileTextBuildingWithoutFolder:`).
 - **Does:** adds a class's file from a template
-  (`-addClassNamed:superclassName:template:error:`).
+  (`-addClassNamed:superclassName:template:error:`), and with a test case
+  keeps its tests out of the build (`-keepFolderOutOfTheBuild:error:`).
 - **Collaborates with:** `OJToolchain`, `OJTemplate`.
 
 ### OJToolchain — service provider
 
 - **Knows:** its name (`node`, `go`) and what the user calls it; where its
   tools are (a project's `node_modules/.bin`, then PATH and npm's global
-  folder; the `cappuccino` binary); its version.
+  folder; the `cappuccino` binary); its version; where its test runner's
+  own library is (`-testLibraryFoldersForProject:`: ojtest's OJUnit, as
+  sources in its package).
 - **Decides:** whether it is installed; whether it builds a given project
   (the project is of its kind and its tools for it are there); which
   toolchain a project uses (`+toolchainForProject:`: the settings', else
@@ -173,7 +178,9 @@ There are four parts:
 ### OJSourceIndex — structurer
 
 - **Knows:** the project's source files and its frameworks' (found as
-  `OJProject` says), each read when first asked for; every declaration by
+  `OJProject` says), each read when first asked for; the library folders
+  it is given (`libraryFolders`: the test runner's sources, which test
+  files use unimported), read as a framework's; every declaration by
   name and by selector; who imports whom.
 - **Decides:** which declarations a name or selector at a position can mean
   (a message to `self` or `super` or to a class by name is that class's and
@@ -199,8 +206,9 @@ There are four parts:
 
 ### OJWorkspace — structurer
 
-- **Knows:** the folder's `OJProject` and its `OJSourceIndex`; the open
-  documents, whose text is the editor's and not the file's.
+- **Knows:** the folder's `OJProject` and its `OJSourceIndex`, which it
+  gives the toolchain's test library; the open documents, whose text is
+  the editor's and not the file's.
 - **Does:** gives a changed document's text to its `OJSourceFile`; gives a
   document's diagnostics (an import that names no file, a class implemented
   with no such superclass).
@@ -307,9 +315,9 @@ from any); each says whether it can be chosen there.
 
 - **Do:** show the templates and the values asked for (a name, a folder; a
   class's name and superclass), the template's problem with what is typed
-  under the fields, and on Create ask for it to be made:
+  under the field it is about, and on Create ask for it to be made:
   `-[OJToolchain makeProjectAtPath:template:error:]`,
   `-[OJProject addClassNamed:superclassName:template:error:]`. What could
-  not be made is said under the fields too. Each has its XIB
+  not be made is said under the field its error is about. Each has its XIB
   (`OJUNewProject.xib`, `OJUNewClass.xib`).
 - **Collaborate with:** `OJToolchain`, `OJProject`, `OJTemplate`.

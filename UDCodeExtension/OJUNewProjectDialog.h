@@ -19,8 +19,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, weak) IBOutlet NSPopUpButton *templatePopUp;
 @property (nonatomic, weak) IBOutlet NSTextField *summaryField;
+/// What is wrong with the templates, under them.
+@property (nonatomic, weak) IBOutlet NSTextField *templateProblemField;
 @property (nonatomic, weak) IBOutlet NSTextField *nameField;
+/// What is wrong with the name, under it.
+@property (nonatomic, weak) IBOutlet NSTextField *nameProblemField;
 @property (nonatomic, weak) IBOutlet NSTextField *locationField;
+/// What the toolchain said when it made no project there.
 @property (nonatomic, weak) IBOutlet NSTextField *problemField;
 @property (nonatomic, weak) IBOutlet NSButton *createButton;
 

@@ -236,4 +236,27 @@
     XCTAssertEqualObjects([diagnostics[2] valueForKeyPath:@"range.start.character"], @23);
 }
 
+- (void)testATestCasesSuperclassIsTheTestLibrarys {
+    OJWrite(OJStaticFile(@[ @"CPObject.j", @"{var the_class = objj_allocateClassPair(Nil, \"CPObject\"),\nmeta_class = the_class.isa;"
+                            @"objj_registerClassPair(the_class);\n}\n" ]),
+            [self path:@"Frameworks/Foundation/Browser.environment/Foundation.sj"]);
+    NSString *library = [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"OJUnit"];
+    OJWrite(@"@implementation OJTestCase : CPObject\n- (void)assertTrue:(BOOL)aCondition\n{\n}\n@end\n", [library stringByAppendingPathComponent:@"OJTestCase.j"]);
+    self.server = [[OJLanguageServer alloc] init];
+    [self request:@"initialize" params:@{ @"rootUri": [OJWorkspace URIOfPath:self.folder], @"capabilities": @{} }];
+    self.server.workspace.index.libraryFolders = @[ library ];
+    NSString *text = @"@implementation NewTest : OJTestCase\n- (void)testIt\n{\n    [self assertTrue:YES];\n}\n@end\n";
+    [self open:@"Test/NewTest.j" text:text];
+    XCTAssertEqualObjects([[self.server.workspace diagnosticsOfDocument:[self uri:@"Test/NewTest.j"]] valueForKey:@"message"], @[]);
+
+    NSArray *locations = [self request:@"textDocument/definition" params:[self at:@"OJTestCase" plus:2 in:text of:@"Test/NewTest.j"]];
+    XCTAssertEqualObjects([locations valueForKey:@"uri"], @[ [OJWorkspace URIOfPath:[library stringByAppendingPathComponent:@"OJTestCase.j"]] ]);
+    NSDictionary *refused = [self request:@"textDocument/rename" params:({
+        NSMutableDictionary *params = [[self at:@"assertTrue" plus:2 in:text of:@"Test/NewTest.j"] mutableCopy];
+        params[@"newName"] = @"assertYes";
+        params;
+    })];
+    XCTAssertEqualObjects(refused[@"message"], @"assertTrue: is OJUnit's.");
+}
+
 @end

@@ -60,6 +60,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSArray<NSString *> *)testCommandForProject:(OJProject *)project
                                                   files:(nullable NSArray<NSString *> *)files
                                                   tests:(nullable NSDictionary<NSString *, NSArray<NSString *> *> *)tests;
+/// The folders of what its test runner gives every test file unimported,
+/// as sources (ojtest's OJUnit, with OJTestCase); none: it is not there.
+- (NSArray<NSString *> *)testLibraryFoldersForProject:(nullable OJProject *)project;
 /// Serves the project's folder at http://127.0.0.1:<port>/ until it is ended.
 - (nullable NSArray<NSString *> *)serveCommandForProject:(OJProject *)project port:(NSUInteger)port;
 

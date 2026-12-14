@@ -125,8 +125,13 @@
 - (NSString *)addClassNamed:(NSString *)name superclassName:(NSString *)superclassName
                    template:(OJTemplate *)template error:(NSError **)error {
     NSString *problem = [template problemWithClassName:name];
+    NSInteger code = OJErrorClassName;
+    if (!problem && superclassName.length) {
+        problem = [template problemWithSuperclassName:superclassName];
+        code = OJErrorSuperclassName;
+    }
     if (problem) {
-        if (error) *error = [NSError errorWithDomain:OJErrorDomain code:OJErrorClassName userInfo:@{ NSLocalizedDescriptionKey: problem }];
+        if (error) *error = [NSError errorWithDomain:OJErrorDomain code:code userInfo:@{ NSLocalizedDescriptionKey: problem }];
         return nil;
     }
     NSFileManager *files = [NSFileManager defaultManager];
@@ -154,7 +159,29 @@
     NSString *text = [template textForClassNamed:name superclassName:superclassName import:import];
     if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:error]
         || ![text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:error]) return nil;
+    if (inside.length && ![self keepFolderOutOfTheBuild:inside error:error]) return nil;
     return path;
+}
+
+- (NSString *)jakefileTextBuildingWithoutFolder:(NSString *)folder {
+    NSString *text = _jakefilePath ? [NSString stringWithContentsOfFile:_jakefilePath encoding:NSUTF8StringEncoding error:NULL] : nil;
+    if (!text) return nil;
+    // every .j of the project, less what is excluded
+    NSRegularExpression *sources = [NSRegularExpression regularExpressionWithPattern:
+        @"new\\s+FileList\\(\\s*[\"']\\*\\*/\\*\\.j[\"']\\s*\\)(?:\\s*\\.exclude\\((?:[^()]|\\([^()]*\\))*\\))*" options:0 error:NULL];
+    NSString *named = [NSString stringWithFormat:@"[\"']%@[\"'/]", folder];
+    NSMutableString *changed = [text mutableCopy];
+    for (NSTextCheckingResult *found in [sources matchesInString:text options:0 range:NSMakeRange(0, text.length)].reverseObjectEnumerator) {
+        NSString *list = [text substringWithRange:found.range];
+        if ([list rangeOfString:named options:NSRegularExpressionSearch].location != NSNotFound) continue;
+        [changed insertString:[NSString stringWithFormat:@".exclude(\"%@/**\")", folder] atIndex:NSMaxRange(found.range)];
+    }
+    return [changed isEqualToString:text] ? nil : changed;
+}
+
+- (BOOL)keepFolderOutOfTheBuild:(NSString *)folder error:(NSError **)error {
+    NSString *text = [self jakefileTextBuildingWithoutFolder:folder];
+    return !text || [text writeToFile:_jakefilePath atomically:YES encoding:NSUTF8StringEncoding error:error];
 }
 
 - (NSString *)toolchainName {

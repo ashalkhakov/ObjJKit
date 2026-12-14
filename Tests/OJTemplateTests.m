@@ -61,6 +61,9 @@
     XCTAssertNil([test problemWithClassName:@"ModelTest"]);
     XCTAssertNotNil([test problemWithClassName:@"Model"], @"ojtest runs …Test.j");
     XCTAssertNotNil([test problemWithClassName:@"Test"]);
+    XCTAssertNil([class problemWithSuperclassName:@""], @"its own superclass");
+    XCTAssertNil([test problemWithSuperclassName:@"Base"]);
+    XCTAssertNotNil([class problemWithSuperclassName:@"My Base"]);
 }
 
 - (void)testAProjectAddsAClassesFile {
@@ -77,6 +80,8 @@
     XCTAssertEqualObjects([NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL], text, @"left as it was");
     XCTAssertNil([self.project addClassNamed:@"1st" superclassName:nil template:[self classTemplateNamed:@"Class"] error:&error]);
     XCTAssertEqual(error.code, OJErrorClassName);
+    XCTAssertNil([self.project addClassNamed:@"Second" superclassName:@"a b" template:[self classTemplateNamed:@"Class"] error:&error]);
+    XCTAssertEqual(error.code, OJErrorSuperclassName);
 }
 
 - (void)testASubclassOfTheProjectsOwnImportsItsFile {
@@ -143,6 +148,30 @@
     XCTAssertEqualObjects(error.localizedRecoverySuggestion, @"no template Other");
     XCTAssertNil([toolchain makeProjectAtPath:[other stringByAppendingPathComponent:@"In/Side"] template:application error:&error]);
 #endif
+}
+
+- (void)testATestCaseKeepsItsFolderOutOfTheBuild {
+    NSString *jakefile = [self.folder stringByAppendingPathComponent:@"Jakefile"];
+    NSString *listed = @"    task.setSources(new FileList(\"**/*.j\").exclude(path.join(\"Build\", \"**\")).exclude(path.join(\"Frameworks\", \"Source\", \"**\")));\n"
+                       @"    task.setResources(new FileList(\"Resources/**\"));\n";
+    [listed writeToFile:jakefile atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
+    XCTAssertNotNil([project addClassNamed:@"Model" superclassName:nil template:[self classTemplateNamed:@"Class"] error:NULL]);
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:jakefile encoding:NSUTF8StringEncoding error:NULL], listed, @"no test case: as it was");
+
+    NSError *error = nil;
+    XCTAssertNotNil([project addClassNamed:@"ModelTest" superclassName:nil template:[self classTemplateNamed:@"Test Case"] error:&error], @"%@", error);
+    NSString *kept = @"    task.setSources(new FileList(\"**/*.j\").exclude(path.join(\"Build\", \"**\")).exclude(path.join(\"Frameworks\", \"Source\", \"**\")).exclude(\"Test/**\"));\n"
+                     @"    task.setResources(new FileList(\"Resources/**\"));\n";
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:jakefile encoding:NSUTF8StringEncoding error:NULL], kept);
+    XCTAssertNotNil([project addClassNamed:@"OtherTest" superclassName:nil template:[self classTemplateNamed:@"Test Case"] error:&error], @"%@", error);
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:jakefile encoding:NSUTF8StringEncoding error:NULL], kept, @"once");
+    XCTAssertNil([project jakefileTextBuildingWithoutFolder:@"Test"]);
+
+    [@"task.setSources(new FileList('**/*.j').exclude(FILE.join('Test', '**')));\n" writeToFile:jakefile atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertNil([project jakefileTextBuildingWithoutFolder:@"Test"], @"excluded already");
+    [@"task.setSources(sources);\n" writeToFile:jakefile atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertNil([project jakefileTextBuildingWithoutFolder:@"Test"], @"listed another way: left as it is");
 }
 
 @end

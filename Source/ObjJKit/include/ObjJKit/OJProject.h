@@ -52,10 +52,20 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// A new file of its own for the class @a name, started from @a template
 /// as a subclass of @a superclassName (nil: the template's; one a file of
 /// the project is named for is imported): beside the project's main file,
-/// a test case in its tests' folder. Its path; nil: the name can't be a
+/// a test case in its tests' folder, which is then kept out of the build
+/// (-keepFolderOutOfTheBuild:error:). Its path; nil: a name can't be a
 /// class's, or its file is there already (@a error says).
 - (nullable NSString *)addClassNamed:(NSString *)name superclassName:(nullable NSString *)superclassName
                             template:(OJTemplate *)template error:(NSError **)error;
+/// Its Jakefile's text with @a folder (`Test`) excluded from each list of
+/// every .j file (`new FileList("**/*.j")`, as capp's templates write it)
+/// that does not exclude it yet: jake compiles what is listed, and a test
+/// case's superclass is ojtest's, which the app does not have. nil: there
+/// is nothing to change.
+- (nullable NSString *)jakefileTextBuildingWithoutFolder:(NSString *)folder;
+/// Has its Jakefile build without @a folder (-jakefileTextBuildingWithoutFolder:).
+/// NO: the Jakefile could not be written (@a error says).
+- (BOOL)keepFolderOutOfTheBuild:(NSString *)folder error:(NSError **)error;
 
 /// The toolchain its settings name (.udcode/settings.json's
 /// "cappuccino": { "toolchain": … }); nil: they name none.
