@@ -5,6 +5,7 @@
 
 #import "OJDebugAdapter.h"
 #import "OJBrowser.h"
+#import "OJSourceFiles.h"
 #import "OJSourceMap.h"
 #import "OJWebSocket.h"
 #import <ObjJKit/ObjJKit.h>
@@ -39,6 +40,7 @@
 
 @implementation OJDebugAdapter {
     dispatch_queue_t _queue;
+    OJSourceFiles *_files;
     NSString *_folder;                  // the project's, which is served
     NSString *_baseURL;                 // where: http://127.0.0.1:<port>/
     NSString *_pageURL;
@@ -80,45 +82,25 @@
     NSRange apart = [function rangeOfString:@"__"];
     if (![function hasPrefix:@"$"] || apart.location == NSNotFound || apart.location < 2) return function;
     NSString *class = [function substringWithRange:NSMakeRange(1, apart.location - 1)];
-    NSString *selector = [[function substringFromIndex:NSMaxRange(apart)] stringByReplacingOccurrencesOfString:@"_" withString:@":"];
+    NSString *selector = [function substringFromIndex:NSMaxRange(apart)];
+    NSUInteger own = 0;
+    while (own < selector.length && [selector characterAtIndex:own] == '_') own++;
+    selector = [[selector substringToIndex:own] stringByAppendingString:
+        [[selector substringFromIndex:own] stringByReplacingOccurrencesOfString:@"_" withString:@":"]];
     return [NSString stringWithFormat:@"[%@ %@]", class, selector];
 }
 
 // MARK: Files and URLs
 
-/// The project's file a URL of the served folder is; nil: no file of it.
-- (NSString *)pathOfURL:(NSString *)URL {
-    if (!_baseURL || ![URL hasPrefix:_baseURL]) return nil;
-    NSString *inside = [URL substringFromIndex:_baseURL.length];
-    NSRange end = [inside rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
-    if (end.location != NSNotFound) inside = [inside substringToIndex:end.location];
-    NSString *path = [_folder stringByAppendingPathComponent:inside.stringByRemovingPercentEncoding ?: inside];
-    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
-}
-
-/// The URL the project's file @a path is served at; nil: not one of its.
-- (NSString *)URLOfPath:(NSString *)path {
-    if (!_baseURL || !path) return nil;
-    NSString *folder = [_folder stringByAppendingString:@"/"];
-    if (![path hasPrefix:folder]) {
-        // the same folder, named another way (a link in its path)
-        path = path.stringByResolvingSymlinksInPath;
-        folder = [_folder.stringByResolvingSymlinksInPath stringByAppendingString:@"/"];
-        if (![path hasPrefix:folder]) return nil;
-    }
-    NSMutableCharacterSet *plain = [NSMutableCharacterSet alphanumericCharacterSet];
-    [plain addCharactersInString:@"-._~/"];
-    return [_baseURL stringByAppendingString:[[path substringFromIndex:folder.length] stringByAddingPercentEncodingWithAllowedCharacters:plain]];
-}
-
-/// Where a place of a script is in the project's sources. NO: it is no
-/// file of the project's.
+/// Where a place of a script is in its sources. NO: nothing says (the
+/// script has no map, or its source no file and no text).
 - (BOOL)getPath:(NSString **)path line:(NSUInteger *)line column:(NSUInteger *)column ofLocation:(NSDictionary *)location {
     OJScript *script = _scripts[location[@"scriptId"] ?: @""];
     NSString *source = nil;
     if (![script.map getSource:&source line:line column:column
                        forLine:[location[@"lineNumber"] unsignedIntegerValue] column:[location[@"columnNumber"] unsignedIntegerValue]]) return NO;
-    *path = [self pathOfURL:source];
+    *path = [_files fileOfSource:source ofMap:script.map scriptURL:script.URL];
+    if (*path) [_files keepSource:source ofMap:script.map scriptURL:script.URL];
     return *path != nil;
 }
 
@@ -165,6 +147,7 @@
     }
     _folder = [project.folderURL.path copy];
     _baseURL = [NSString stringWithFormat:@"http://127.0.0.1:%d/", port];
+    _files = [[OJSourceFiles alloc] initWithProject:project baseURL:_baseURL keptFolder:nil];
     _server = [[NSTask alloc] init];
     _server.launchPath = serve.firstObject;
     _server.arguments = [serve subarrayWithRange:NSMakeRange(1, serve.count - 1)];
@@ -228,8 +211,9 @@
     [_browser send:@"Runtime.enable" params:nil completion:nil];
     [_browser send:@"Page.enable" params:nil completion:nil];
     [_browser send:@"Debugger.enable" params:nil completion:nil];
-    // steps go through the application's own code: not the runtime's, not a framework's
-    [_browser send:@"Debugger.setBlackboxPatterns" params:@{ @"patterns": @[ @"/Frameworks/", @"Objective-J\\.js" ] } completion:nil];
+    // steps go through what has sources: not the runtime, and (as each
+    // script comes) not a framework's file that has no source map
+    [_browser send:@"Debugger.setBlackboxPatterns" params:@{ @"patterns": @[ @"Objective-J\\.js" ] } completion:nil];
     // the page's compiler flags, whichever it sets, with what debugging needs:
     // each file's source map, and its methods' functions named
     [_browser send:@"Page.addScriptToEvaluateOnNewDocument" params:@{ @"source": [OJDebugAdapter flagsScript] } completion:nil];
@@ -330,13 +314,17 @@
     }];
 }
 
-/// The scripts that have the file served as @a source in their maps.
-- (NSArray<OJScript *> *)scriptsOfSource:(NSString *)source {
-    NSMutableArray<OJScript *> *scripts = [NSMutableArray array];
+/// The loaded scripts' sources that are the file @a path: a script and its
+/// source, each.
+- (NSArray<NSArray *> *)sourcesOfFile:(NSString *)path {
+    NSMutableArray<NSArray *> *found = [NSMutableArray array];
     for (OJScript *script in _scripts.allValues) {
-        if ([script.map.sources containsObject:source]) [scripts addObject:script];
+        for (NSString *source in script.map.sources) {
+            NSString *file = [_files fileOfSource:source ofMap:script.map scriptURL:script.URL];
+            if (file && [OJSourceFiles isFile:file theFile:path]) [found addObject:@[ script, source ]];
+        }
     }
-    return scripts;
+    return found;
 }
 
 - (void)setBreakpoints:(UDDAPRequest *)request {
@@ -360,9 +348,8 @@
     }
     _breakpoints[path] = breakpoints;
     // in the scripts that are loaded now; in the others as each loads
-    NSString *source = [self URLOfPath:path];
-    NSArray<OJScript *> *scripts = _browser && source ? [self scriptsOfSource:source] : @[];
-    __block NSUInteger left = scripts.count * breakpoints.count;
+    NSArray<NSArray *> *sources = _browser ? [self sourcesOfFile:path] : @[];
+    __block NSUInteger left = sources.count * breakpoints.count;
     void (^answer)(void) = ^{
         [request respondWithBody:@{ @"breakpoints": [breakpoints valueForKey:@"protocolValue"] }];
     };
@@ -370,9 +357,9 @@
         answer();
         return;
     }
-    for (OJScript *script in scripts) {
+    for (NSArray *each in sources) {
         for (OJBreakpoint *breakpoint in breakpoints) {
-            [self set:breakpoint ofSource:source inScript:script then:^{
+            [self set:breakpoint ofSource:each[1] inScript:each[0] then:^{
                 if (--left == 0) answer();
             }];
         }
@@ -385,7 +372,7 @@
     NSMutableArray<void (^)(void (^)(void))> *work = [NSMutableArray array];
     NSMutableArray<OJBreakpoint *> *set = [NSMutableArray array];
     for (NSString *source in script.map.sources) {
-        NSString *path = [self pathOfURL:source];
+        NSString *path = _breakpoints.count ? [_files fileOfSource:source ofMap:script.map scriptURL:script.URL] : nil;
         for (OJBreakpoint *breakpoint in path ? [self breakpointsOfFile:path] : @[]) {
             [set addObject:breakpoint];
             [work addObject:^(void (^then)(void)) { [self set:breakpoint ofSource:source inScript:script then:then]; }];
@@ -469,6 +456,10 @@
         NSString *map = params[@"sourceMapURL"];
         if ([map isKindOfClass:[NSString class]] && map.length) script.map = [OJSourceMap sourceMapOfURL:map scriptURL:script.URL];
         if (script.identifier) _scripts[script.identifier] = script;
+        if (script.identifier && !script.map && [_files frameworkOfScriptURL:script.URL file:NULL]) {
+            [_browser send:@"Debugger.setBlackboxedRanges"
+                    params:@{ @"scriptId": script.identifier, @"positions": @[ @{ @"lineNumber": @0, @"columnNumber": @0 } ] } completion:nil];
+        }
     } else if ([method isEqualToString:@"Runtime.executionContextsCleared"]) {
         // the page went (reloaded): its scripts and what was set in them with it
         [_scripts removeAllObjects];

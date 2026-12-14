@@ -13,6 +13,13 @@ typedef struct {
 
 @implementation OJSourceMap {
     NSData *_mappings;      // OJMappings, in the script's order
+    NSArray *_contents;     // the sources' text, as the map has it
+}
+
+- (NSString *)contentOfSource:(NSString *)source {
+    NSUInteger index = [_sources indexOfObject:source];
+    id content = index < _contents.count ? _contents[index] : nil;
+    return [content isKindOfClass:[NSString class]] ? content : nil;
 }
 
 + (instancetype)sourceMapOfURL:(NSString *)sourceMapURL scriptURL:(NSString *)scriptURL {
@@ -49,6 +56,7 @@ static int OJDigit(unichar c) {
         [sources addObject:url.absoluteString ?: named];
     }
     _sources = [sources copy];
+    _contents = [map[@"sourcesContent"] isKindOfClass:[NSArray class]] ? [map[@"sourcesContent"] copy] : @[];
 
     // each line's segments, apart by commas, lines by semicolons: the
     // fields of a segment are counted on from the one before

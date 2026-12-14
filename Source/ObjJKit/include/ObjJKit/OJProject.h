@@ -73,6 +73,10 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// The browser its settings name for debugging ("cappuccino":
 /// { "browser": its program's path }); nil: they name none.
 @property (nonatomic, readonly, copy, nullable) NSString *browserPath;
+/// The folder its settings say the sources of the framework @a name are in
+/// ("cappuccino": { "sources": { "AppKit": a folder, from the project's
+/// when it is relative } }); nil: they name none.
+- (nullable NSString *)sourceFolderOfFramework:(NSString *)name;
 
 /// The file an @import names, from @a file (nil: from the folder): a local
 /// one ("File.j") beside the importing file, a framework's

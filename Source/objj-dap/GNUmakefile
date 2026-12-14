@@ -18,6 +18,7 @@ objj-dap_OBJC_FILES = \
 	main.m \
 	OJBrowser.m \
 	OJDebugAdapter.m \
+	OJSourceFiles.m \
 	OJSourceMap.m \
 	OJWebSocket.m
 

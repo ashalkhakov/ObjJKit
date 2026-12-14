@@ -28,6 +28,7 @@ ObjJKitTests_OBJC_FILES = \
 	OJLanguageServerTests.m \
 	../Source/objj-dap/OJBrowser.m \
 	../Source/objj-dap/OJDebugAdapter.m \
+	../Source/objj-dap/OJSourceFiles.m \
 	../Source/objj-dap/OJSourceMap.m \
 	../Source/objj-dap/OJWebSocket.m \
 	../Source/objj-lsp/OJCompletion.m \

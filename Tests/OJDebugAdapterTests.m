@@ -11,6 +11,7 @@
 #import <LSPServerKit/LSPServerKit.h>
 #import "OJBrowser.h"
 #import "OJDebugAdapter.h"
+#import "OJSourceFiles.h"
 #import "OJSourceMap.h"
 #import "OJWebSocket.h"
 #import "OJTestSupport.h"
@@ -80,11 +81,80 @@
     XCTAssertNil([OJSourceMap sourceMapOfURL:@"data:application/json;base64,bm90IGpzb24=" scriptURL:@"http://127.0.0.1:8000/App.js"]);
 }
 
+// MARK: The sources' files
+
+- (OJSourceMap *)mapOfSources:(NSArray<NSString *> *)sources contents:(NSArray *)contents root:(NSString *)root script:(NSString *)scriptURL {
+    return [[OJSourceMap alloc] initWithJSON:@{ @"version": @3, @"sources": sources, @"sourcesContent": contents, @"names": @[],
+                                                @"sourceRoot": root, @"mappings": @"AAAA" } scriptURL:scriptURL];
+}
+
+- (void)testASourceIsTheFileItsFolderOrItsBuildHas {
+    NSString *app = [self.folder stringByAppendingPathComponent:@"App"], *built = [self.folder stringByAppendingPathComponent:@"Built"];
+    NSString *kept = [self.folder stringByAppendingPathComponent:@"Kept"], *base = @"http://127.0.0.1:8000/";
+    OJWrite(@"{ CPBundleName = App; }", [app stringByAppendingPathComponent:@"Info.plist"]);
+    OJWrite(@"", [app stringByAppendingPathComponent:@"main.j"]);
+    OJWrite(@"", [app stringByAppendingPathComponent:@"AppController.j"]);
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:app]];
+    XCTAssertNotNil(project);
+    OJSourceFiles *files = [[OJSourceFiles alloc] initWithProject:project baseURL:base keptFolder:kept];
+
+    NSString *file = nil;
+    XCTAssertNil([files frameworkOfScriptURL:@"http://127.0.0.1:8000/AppController.js" file:&file]);
+    XCTAssertEqualObjects([files frameworkOfScriptURL:@"http://127.0.0.1:8000/Frameworks/Debug/AppKit/CoreGraphics/CGGeometry.js" file:&file], @"AppKit");
+    XCTAssertEqualObjects(file, @"CoreGraphics/CGGeometry.j");
+    XCTAssertEqualObjects([files frameworkOfScriptURL:@"http://127.0.0.1:8000/Frameworks/Foundation/CPObject.js?1" file:&file], @"Foundation");
+    XCTAssertEqualObjects(file, @"CPObject.j");
+    XCTAssertNil([files frameworkOfScriptURL:@"http://elsewhere/Frameworks/Foundation/CPObject.js" file:&file]);
+
+    // the application's own, served
+    NSString *script = @"http://127.0.0.1:8000/AppController.js";
+    OJSourceMap *map = [self mapOfSources:@[ @"AppController.j", @"Gone.j" ] contents:@[ @"own", [NSNull null] ] root:base script:script];
+    XCTAssertEqualObjects([files fileOfSource:map.sources[0] ofMap:map scriptURL:script], [app stringByAppendingPathComponent:@"AppController.j"]);
+    XCTAssertNil([files fileOfSource:map.sources[1] ofMap:map scriptURL:script], @"no file, no text");
+    [files keepSource:map.sources[0] ofMap:map scriptURL:script];
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:[app stringByAppendingPathComponent:@"AppController.j"] encoding:NSUTF8StringEncoding error:NULL],
+                          @"", @"a file of its own is left alone");
+
+    // a framework built on this machine: its sources where it was built from
+    NSString *root = [NSURL fileURLWithPath:built isDirectory:YES].absoluteString;
+    OJWrite(@"store", [built stringByAppendingPathComponent:@"CoreData/CDStore.j"]);
+    script = @"http://127.0.0.1:8000/Frameworks/Debug/CoreData/CDStore.js";
+    map = [self mapOfSources:@[ @"CDStore.j", @"undefined_CDStore_Accessors" ] contents:@[ @"store", @"made up" ] root:root script:script];
+    NSString *found = [files fileOfSource:map.sources[0] ofMap:map scriptURL:script];
+    XCTAssertTrue(found && [OJSourceFiles isFile:found theFile:[built stringByAppendingPathComponent:@"CoreData/CDStore.j"]], @"%@", found);
+    // what the compiler made up beside it is no file of the sources: kept
+    NSString *madeUp = [kept stringByAppendingPathComponent:@"CoreData/undefined_CDStore_Accessors"];
+    XCTAssertEqualObjects([files fileOfSource:map.sources[1] ofMap:map scriptURL:script], madeUp);
+
+    // one built elsewhere: its text, kept as a file once it is asked for
+    script = @"http://127.0.0.1:8000/Frameworks/Debug/Foundation/CPObject.js";
+    map = [self mapOfSources:@[ @"CPObject.j" ] contents:@[ @"@implementation CPObject\n@end\n" ] root:@"file:/nowhere/cappuccino/Foundation/" script:script];
+    NSString *copy = [kept stringByAppendingPathComponent:@"Foundation/CPObject.j"];
+    XCTAssertEqualObjects([files fileOfSource:map.sources[0] ofMap:map scriptURL:script], copy);
+    XCTAssertFalse([[NSFileManager defaultManager] fileExistsAtPath:copy]);
+    [files keepSource:map.sources[0] ofMap:map scriptURL:script];
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:copy encoding:NSUTF8StringEncoding error:NULL], @"@implementation CPObject\n@end\n");
+    // and again, its text another
+    OJSourceMap *later = [self mapOfSources:@[ @"CPObject.j" ] contents:@[ @"later" ] root:@"file:/nowhere/cappuccino/Foundation/" script:script];
+    [files keepSource:later.sources[0] ofMap:later scriptURL:script];
+    XCTAssertEqualObjects([NSString stringWithContentsOfFile:copy encoding:NSUTF8StringEncoding error:NULL], @"later");
+    OJSourceMap *bare = [self mapOfSources:@[ @"CPArray.j" ] contents:@[] root:@"file:/nowhere/cappuccino/Foundation/" script:script];
+    XCTAssertNil([files fileOfSource:bare.sources[0] ofMap:bare scriptURL:@"http://127.0.0.1:8000/Frameworks/Debug/Foundation/CPArray.js"]);
+
+    // the folder the settings name for a framework comes first
+    OJWrite(@"mine", [self.folder stringByAppendingPathComponent:@"Mine/CPObject.j"]);
+    OJWrite(@"{ \"cappuccino\": { \"sources\": { \"Foundation\": \"../Mine\" } } }", [app stringByAppendingPathComponent:@".udcode/settings.json"]);
+    files = [[OJSourceFiles alloc] initWithProject:[OJProject projectAtURL:[NSURL fileURLWithPath:app]] baseURL:base keptFolder:kept];
+    found = [files fileOfSource:map.sources[0] ofMap:map scriptURL:script];
+    XCTAssertTrue(found && [OJSourceFiles isFile:found theFile:[self.folder stringByAppendingPathComponent:@"Mine/CPObject.j"]], @"%@", found);
+}
+
 - (void)testACompiledMethodIsNamedByItsMessage {
     XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"$AppController__applicationDidFinishLaunching_"],
                           @"[AppController applicationDidFinishLaunching:]");
     XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"$CPView__setFrame_display_"], @"[CPView setFrame:display:]");
     XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"$CPObject__init"], @"[CPObject init]");
+    XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"$CPView___setWindow_"], @"[CPView _setWindow:]");
     XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"main"], @"main");
     XCTAssertEqualObjects([OJDebugAdapter nameOfFunction:@"$"], @"$");
 }

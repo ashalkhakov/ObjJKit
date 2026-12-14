@@ -99,4 +99,15 @@
     XCTAssertNil(self.project.toolchainName);
 }
 
+- (void)testItsSettingsNameWhereAFrameworksSourcesAre {
+    XCTAssertNil([self.project sourceFolderOfFramework:@"AppKit"]);
+    OJWrite(@"{ \"cappuccino\": { \"sources\": { \"AppKit\": \"/src/cappuccino/AppKit\", \"CoreData\": \"../CoreData\", \"Other\": 1 } } }",
+            [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects([self.project sourceFolderOfFramework:@"AppKit"], @"/src/cappuccino/AppKit");
+    XCTAssertEqualObjects([self.project sourceFolderOfFramework:@"CoreData"],
+                          [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"CoreData"]);
+    XCTAssertNil([self.project sourceFolderOfFramework:@"Other"]);
+    XCTAssertNil([self.project sourceFolderOfFramework:@"Foundation"]);
+}
+
 @end

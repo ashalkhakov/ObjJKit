@@ -81,7 +81,8 @@ There are four parts:
   (`index.html`, `index-debug.html`); the folders its frameworks are in
   (`Frameworks`, `Frameworks/Debug`, `package.json`'s `objj-frameworks`);
   its source files and its test files (`…Test.j` in `Test` or `Tests`);
-  the toolchain its settings name.
+  the toolchain its settings name, and the folders they say frameworks'
+  sources are in.
 - **Decides:** whether a folder is a Cappuccino project (`+projectAtURL:`
   answers nil for any other); which kind it is (application, framework);
   which file an `@import` names, local (`"File.j"`) or a framework's
@@ -232,8 +233,8 @@ There are four parts:
 
 - **Knows:** the session: the project's folder and the URL it is served at,
   the breakpoints asked for, the threads, frames and variables handed out.
-- **Decides:** which file a script's URL is, and back (the served URL and
-  the folder); which of the browser's pauses are the user's (a breakpoint,
+- **Decides:** which scripts steps pass over (the runtime, a framework's
+  file with no source map); which of the browser's pauses are the user's (a breakpoint,
   a step, an exception) and which are passed over.
 - **Does:** on launch starts what serves the folder (the toolchain's
   command) and opens the page: in a browser it debugs, or (noDebug) in
@@ -243,7 +244,8 @@ There are four parts:
   its script before the script runs, and makes a step one of a source
   line.
 - **Collaborates with:** LSPServerKit's `UDDAPConnection`, `OJBrowser`,
-  `OJSourceMap`, `OJProject` and its `OJToolchain` (what serves the folder).
+  `OJSourceMap`, `OJSourceFiles`, `OJProject` and its `OJToolchain` (what
+  serves the folder).
 
 ### OJBrowser — interfacer
 
@@ -260,10 +262,22 @@ There are four parts:
 - **Does:** connects to a WebSocket of this machine (the browser's
   DevTools endpoint), sends text messages and reads them.
 
+### OJSourceFiles — service provider
+
+- **Knows:** the served folder and its URL, and where it keeps the copies
+  of sources that are on no disk here.
+- **Decides:** which framework a script is of, and which file a source of
+  its map is: the project's own, the framework's (the folder the settings
+  name, the one it was built from), else a copy of its text.
+- **Does:** writes that copy, for reading only, when the source is shown.
+- **Collaborates with:** `OJProject` (the settings), `OJSourceMap` (a
+  source's text).
+
 ### OJSourceMap — information holder
 
-- **Knows:** a script's source map: its sources, and which place of the
-  compiled JavaScript each place of a source is.
+- **Knows:** a script's source map: its sources, their text when it
+  carries it, and which place of the compiled JavaScript each place of a
+  source is.
 - **Decides:** where in the script a source's line starts (its next line
   that has any place), and which source's place a place of the script is.
 

@@ -190,6 +190,16 @@
     return [name isKindOfClass:[NSString class]] && [name length] ? name : nil;
 }
 
+- (NSString *)sourceFolderOfFramework:(NSString *)name {
+    id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
+    id sources = [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino[@"sources"] : nil;
+    id folder = [sources isKindOfClass:[NSDictionary class]] ? sources[name] : nil;
+    if (![folder isKindOfClass:[NSString class]] || ![folder length]) return nil;
+    NSString *path = [folder stringByExpandingTildeInPath];
+    if (!path.isAbsolutePath) path = [_folder stringByAppendingPathComponent:path];
+    return path.stringByStandardizingPath;
+}
+
 - (NSString *)browserPath {
     id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
     id path = [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino[@"browser"] : nil;

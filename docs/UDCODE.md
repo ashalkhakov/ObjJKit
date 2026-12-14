@@ -90,12 +90,40 @@ its files, nothing is built) is run and debugged the same.
 | | |
 |---|---|
 | Breakpoints | in `.j` files, by line, with a condition (JavaScript). The page compiles each file as it loads it and gives the script a source map: the adapter adds `SourceMap` and `IncludeDebugSymbols` to the compiler flags the page sets (`OBJJ_COMPILER_FLAGS`), so a page that asks for neither is debugged too; a file's breakpoints are set before its script first runs. A line with no code takes the next that has |
-| Stack | each frame at its `.j` line, a method named by its message (`[AppController applicationDidFinishLaunching:]`). Frames of the frameworks and the runtime are shown dimmed, their source the compiled JavaScript |
-| Stepping | by source line, through the project's own code: steps do not go into the frameworks or the runtime |
+| Stack | each frame at its `.j` line, the project's and the frameworks' alike, a method named by its message (`[AppController applicationDidFinishLaunching:]`). Frames of the runtime, and of a framework's file that has no source map, are shown dimmed, their source the compiled JavaScript |
+| Stepping | by source line, through the project's code and the frameworks': Step Into at a message to a framework's object goes into its method. Steps do not go into the runtime, or into a framework's file that has no source map |
 | Variables | the scopes of the frame (`self`, `_cmd`, parameters, locals), an object's instance variables as its properties |
 | Evaluate, hover | JavaScript, in the frame. A name that is no variable there is tried as an instance variable of `self` |
 | Exceptions | stop on all, or on uncaught ones |
 | Console | `console.log` and `CPLog` output, and uncaught exceptions, in the debug console |
+
+### Debugging inside the frameworks
+
+A framework is debugged like the project's own code when the page loads
+its Debug build (`Frameworks/Debug`, as `index-debug.html` does): each of
+its files then has a source map. Nothing is set up. A Release build has
+none, and is stepped over.
+
+A framework's source opens as a file, the first of these that is there:
+
+1. in the folder the project's `.udcode/settings.json` names for it
+   (below);
+2. where it was built from, when that was this machine (the source map
+   says where): a framework of one's own, built with `jake debug`, is
+   debugged in its checkout, and a breakpoint set in a file there stops
+   the page;
+3. a copy of the source's text, which the source map carries, kept for
+   reading only in the user's caches (`objj-dap/<project>-<id>/<Framework>/`;
+   `~/Library/Caches` on macOS). The installed Cappuccino's AppKit and
+   Foundation open this way. A breakpoint set in such a copy stays, and
+   stops the page in the next session too.
+
+The settings name a folder only for sources that are somewhere else, a
+checkout of Cappuccino for one (relative paths are from the project's
+folder):
+
+    { "cappuccino": { "sources": { "AppKit": "~/src/cappuccino/AppKit",
+                                   "Foundation": "~/src/cappuccino/Foundation" } } }
 
 UDCode runs a page through `+[UDDebugger programAtPath:]`, which the
 extension's debugger answers with the page itself; a UDCode before that

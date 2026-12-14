@@ -24,7 +24,8 @@ responsible for.
   definitions, references, hover, rename, symbols and diagnostics.
 - **objj-dap** (`Source/objj-dap`), the debug adapter: serves a project's
   folder and debugs its page in Chrome, Chromium, Edge or Brave over the
-  Chrome DevTools Protocol, breakpoints and stacks in the `.j` sources.
+  Chrome DevTools Protocol, breakpoints, steps and stacks in the `.j`
+  sources, the project's and its Debug frameworks'.
 - **UDCodeExtension**, UDCode's Objective-J extension
   ([docs/UDCODE.md](docs/UDCODE.md)): `.j` files and Jakefiles coloured and
   outlined, with objj-lsp as their language server; a Cappuccino project

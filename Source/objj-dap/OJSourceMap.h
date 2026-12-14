@@ -24,6 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its sources, each as a URL (the map's sourceRoot and the script's URL
 /// say where a relative name is).
 @property (nonatomic, readonly, copy) NSArray<NSString *> *sources;
+/// The text of @a source, when the map carries it (sourcesContent); nil: it
+/// does not.
+- (nullable NSString *)contentOfSource:(NSString *)source;
 
 /// The first place of the script that is @a source's line @a line, or its
 /// next line that has any. NO: none from there on. @a sourceLine: the line
