@@ -67,6 +67,53 @@
     XCTAssertEqualObjects([protocol.members valueForKey:@"name"], (@[ @"greet:", @"wave" ]));
 }
 
+- (NSArray<NSString *> *)selectorsWhere:(BOOL (^)(OJUse *use))wanted {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (OJUse *use in self.file.uses) {
+        if (use.kind == OJUseKindSelector && wanted(use)) [names addObject:use.name];
+    }
+    return names;
+}
+
+- (void)testTheSelectorsItHas {
+    NSArray *declared = [self selectorsWhere:^BOOL(OJUse *use) { return use.declaration; }];
+    XCTAssertEqualObjects(declared, (@[ @"greet:", @"wave", @"shared", @"applicationDidFinishLaunching:", @"greet:with:", @"shout" ]));
+    NSArray *sent = [self selectorsWhere:^BOOL(OJUse *use) { return use.message; }];
+    NSArray *expected = @[ @"alloc", @"init", @"stringWithFormat:", @"setTitle:", @"mainWindow", @"orderFront:", @"respondsToSelector:",
+                           @"performSelector:withObject:", @"uppercaseString" ];
+    XCTAssertEqualObjects(sent, expected);
+    NSArray *named = [self selectorsWhere:^BOOL(OJUse *use) { return !use.message && !use.declaration; }];
+    XCTAssertEqualObjects(named, @[ @"greet:" ], @"@selector's");
+
+    NSUInteger at = [self.file.text rangeOfString:@"withObject"].location;
+    OJUse *perform = [self.file useAtIndex:at + 3];
+    XCTAssertEqualObjects(perform.name, @"performSelector:withObject:");
+    XCTAssertEqual(perform.ranges.count, 2u);
+    XCTAssertEqualObjects([self.file.text substringWithRange:perform.ranges[1].rangeValue], @"withObject");
+    XCTAssertEqualObjects(perform.receiverName, @"self");
+    OJUse *format = [self.file useAtIndex:[self.file.text rangeOfString:@"stringWithFormat"].location];
+    XCTAssertEqualObjects(format.receiverName, @"CPString");
+    XCTAssertNil([self.file useAtIndex:[self.file.text rangeOfString:@"orderFront"].location].receiverName,
+                 @"its receiver is a message's result");
+}
+
+- (void)testTheNamesItHasAndAMethodsVariables {
+    NSUInteger at = [self.file.text rangeOfString:@"[theWindow setTitle"].location;
+    OJUse *window = [self.file useAtIndex:at + 1];
+    XCTAssertEqual(window.kind, OJUseKindName);
+    XCTAssertEqualObjects(window.name, @"theWindow");
+    XCTAssertFalse(window.variableDeclaration);
+    OJDeclaration *method = [self.file declarationAtIndex:at];
+    XCTAssertEqualObjects(method.name, @"applicationDidFinishLaunching:");
+    XCTAssertEqualObjects([self.file variablesAtIndex:at], (@[ @"aNotification", @"x", @"sel", @"d", @"a" ]));
+    NSUInteger inHelper = [self.file.text rangeOfString:@"return a + b"].location;
+    XCTAssertEqualObjects([self.file variablesAtIndex:inHelper], (@[ @"a", @"b" ]));
+    XCTAssertEqualObjects([self.file declarationAtIndex:inHelper].name, @"helper");
+    XCTAssertEqualObjects([self.file variablesAtIndex:0], @[]);
+    XCTAssertNil([self.file declarationAtIndex:0]);
+    XCTAssertEqualObjects([self.file declarationAtIndex:[self.file.text rangeOfString:@"@outlet"].location].name, @"AppController");
+}
+
 - (void)testATestFilesCaseIsTheClassNamedAsTheFile {
     OJSourceFile *test = [OJSourceFile sourceFileAtPath:OJResourcePath(@"Fixtures/Hello/Test/HelloTest.j")];
     XCTAssertEqualObjects(test.testCase.name, @"HelloTest");

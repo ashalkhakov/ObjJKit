@@ -47,11 +47,41 @@ typedef NS_ENUM(NSInteger, OJDeclarationKind) {
 @property (nonatomic, readonly, getter=isClassMethod) BOOL classMethod;
 @property (nonatomic, readonly, copy) NSArray<NSString *> *parameterNames;
 @property (nonatomic, readonly, copy, nullable) NSString *typeName;
+/// A method's parameters' types, where they are written (a source's only
+/// where every parameter has one).
+@property (nonatomic, readonly, copy) NSArray<NSString *> *parameterTypes;
+/// One read from a compiled framework: the framework's name ("AppKit") and
+/// its file there ("CPView.j"). It has no source: no file, empty ranges.
+@property (nonatomic, readonly, copy, nullable) NSString *frameworkName;
+@property (nonatomic, readonly, copy, nullable) NSString *frameworkFile;
 
 /// A class's tests, as OJUnit runs them: its instance methods named test…
 /// that take nothing.
 @property (nonatomic, readonly, copy) NSArray<OJDeclaration *> *testMethods;
 
+@end
+
+typedef NS_ENUM(NSInteger, OJUseKind) {
+    OJUseKindName,          /* an identifier: a class, a variable, a function */
+    OJUseKindSelector,      /* a message sent, a method declared, @selector(…) */
+};
+
+/// A name or a selector where the text has it.
+@interface OJUse : NSObject
+@property (nonatomic, readonly) OJUseKind kind;
+/// The identifier, or the whole selector ("setTitle:", "greet:with:").
+@property (nonatomic, readonly, copy) NSString *name;
+/// Where it is written: an identifier's range; a selector's parts', in
+/// order (NSValues of NSRanges).
+@property (nonatomic, readonly, copy) NSArray<NSValue *> *ranges;
+/// A selector's: whether a message sends it, and then its receiver where
+/// that is one name (self, super, a class or a variable); whether it is a
+/// method's own, where it is declared.
+@property (nonatomic, readonly, getter=isMessage) BOOL message;
+@property (nonatomic, readonly, copy, nullable) NSString *receiverName;
+@property (nonatomic, readonly, getter=isDeclaration) BOOL declaration;
+/// A name's: whether a variable is declared here (var, a parameter).
+@property (nonatomic, readonly, getter=isVariableDeclaration) BOOL variableDeclaration;
 @end
 
 @interface OJImport : NSObject
@@ -80,6 +110,17 @@ typedef NS_ENUM(NSInteger, OJDeclarationKind) {
 /// The class OJUnit runs as this file's tests: the one named as the file
 /// (HelloTest.j's HelloTest); nil: it declares none.
 @property (nonatomic, readonly, nullable) OJDeclaration *testCase;
+
+/// Every name and selector it has, in the text's order.
+@property (nonatomic, readonly, copy) NSArray<OJUse *> *uses;
+/// The one @a index is in, or at the end of; nil: none.
+- (nullable OJUse *)useAtIndex:(NSUInteger)index;
+/// The method @a index is in, else the class, category, protocol or
+/// function; nil: it is in none.
+- (nullable OJDeclaration *)declarationAtIndex:(NSUInteger)index;
+/// The variables of the method or function @a index is in: the names of
+/// its parameters and of what it declares (var).
+- (NSArray<NSString *> *)variablesAtIndex:(NSUInteger)index;
 
 /// The line (from 1) @a index of the text is on.
 - (NSUInteger)lineOfIndex:(NSUInteger)index;

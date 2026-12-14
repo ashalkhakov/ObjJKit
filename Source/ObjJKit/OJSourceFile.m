@@ -5,23 +5,8 @@
 
 #import "OJSourceFile.h"
 #import "OJSyntaxPrivate.h"
+#import "OJDeclarationPrivate.h"
 #include <string.h>
-
-@interface OJDeclaration ()
-@property (nonatomic) OJDeclarationKind kind;
-@property (nonatomic, copy) NSString *name;
-@property (nonatomic) NSRange range;
-@property (nonatomic) NSRange nameRange;
-@property (nonatomic, weak) OJSourceFile *file;
-@property (nonatomic, weak) OJDeclaration *owner;
-@property (nonatomic, copy) NSArray<OJDeclaration *> *members;
-@property (nonatomic, copy) NSString *superclassName;
-@property (nonatomic, copy) NSString *categoryName;
-@property (nonatomic, copy) NSArray<NSString *> *protocolNames;
-@property (nonatomic) BOOL classMethod;
-@property (nonatomic, copy) NSArray<NSString *> *parameterNames;
-@property (nonatomic, copy) NSString *typeName;
-@end
 
 @implementation OJDeclaration
 
@@ -34,6 +19,7 @@
         _members = @[];
         _protocolNames = @[];
         _parameterNames = @[];
+        _parameterTypes = @[];
     }
     return self;
 }
@@ -51,6 +37,24 @@
 
 - (NSString *)description {
     return [NSString stringWithFormat:@"%@%@", _classMethod ? @"+" : @"", _name];
+}
+
+@end
+
+@interface OJUse ()
+@property (nonatomic) OJUseKind kind;
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSArray<NSValue *> *ranges;
+@property (nonatomic) BOOL message;
+@property (nonatomic, copy) NSString *receiverName;
+@property (nonatomic) BOOL declaration;
+@property (nonatomic) BOOL variableDeclaration;
+@end
+
+@implementation OJUse
+
+- (NSString *)description {
+    return [NSString stringWithFormat:@"%@ %@", _name, _ranges];
 }
 
 @end
@@ -85,6 +89,7 @@ static TSNode OJField(TSNode node, const char *name) {
     NSArray<OJImport *> *_imports;
     NSArray<OJDeclaration *> *_declarations;
     NSArray<NSNumber *> *_lineStarts;
+    NSArray<OJUse *> *_uses;
 }
 
 + (OJParser *)parser {
@@ -138,7 +143,7 @@ static TSNode OJField(TSNode node, const char *name) {
 - (OJDeclaration *)methodOfNode:(TSNode)node {
     TSNode unary = OJField(node, "method_name");
     NSMutableString *selector = [NSMutableString string];
-    NSMutableArray<NSString *> *parameters = [NSMutableArray array];
+    NSMutableArray<NSString *> *parameters = [NSMutableArray array], *types = [NSMutableArray array];
     NSRange nameRange = ts_node_is_null(unary) ? NSMakeRange(NSNotFound, 0) : OJRangeOfNode(unary);
     if (!ts_node_is_null(unary)) [selector appendString:[self textOfNode:unary]];
     for (uint32_t i = 0, count = ts_node_named_child_count(node); i < count; i++) {
@@ -152,6 +157,8 @@ static TSNode OJField(TSNode node, const char *name) {
         [selector appendString:@":"];
         NSString *parameter = [self textOfNode:OJField(part, "parameter_name")];
         if (parameter) [parameters addObject:parameter];
+        NSString *type = [self textOfNode:OJField(OJField(part, "parameter_type"), "type")];
+        if (type) [types addObject:type];
     }
     if (!selector.length) return nil;
     if (nameRange.location == NSNotFound) nameRange = NSMakeRange(OJRangeOfNode(node).location, 0);
@@ -160,6 +167,7 @@ static TSNode OJField(TSNode node, const char *name) {
     method.file = self;
     method.classMethod = [_text characterAtIndex:method.range.location] == '+';
     method.parameterNames = parameters;
+    if (types.count == parameters.count) method.parameterTypes = types;
     TSNode type = OJField(OJField(node, "return_type"), "type");
     method.typeName = [self textOfNode:type];
     return method;
@@ -255,6 +263,139 @@ static TSNode OJField(TSNode node, const char *name) {
         if (declaration.kind == OJDeclarationKindClass && [declaration.name isEqualToString:named]) return declaration;
     }
     return nil;
+}
+
+/// A selector's use from the nodes of its parts (each a selector
+/// identifier, or null for a part with no name) and whether colons follow them.
+- (OJUse *)selectorUseOfParts:(TSNode *)parts count:(NSUInteger)count colons:(BOOL)colons {
+    NSMutableString *name = [NSMutableString string];
+    NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++) {
+        if (!ts_node_is_null(parts[i])) {
+            [name appendString:[self textOfNode:parts[i]]];
+            [ranges addObject:[NSValue valueWithRange:OJRangeOfNode(parts[i])]];
+        }
+        if (colons) [name appendString:@":"];
+    }
+    if (!ranges.count) return nil;
+    OJUse *use = [[OJUse alloc] init];
+    use.kind = OJUseKindSelector;
+    use.name = name;
+    use.ranges = ranges;
+    return use;
+}
+
+/// The selector of @a node, a method's or a message's selector: its one
+/// name (@a unary), else its children of @a partType's @a field.
+- (OJUse *)selectorUseOf:(TSNode)node unary:(TSNode)unary partType:(const char *)partType field:(const char *)field {
+    if (!ts_node_is_null(unary) && OJNodeIs(unary, "objj_selector_identifier")) {
+        return [self selectorUseOfParts:&unary count:1 colons:NO];
+    }
+    TSNode parts[32];
+    NSUInteger count = 0;
+    for (uint32_t i = 0, children = ts_node_named_child_count(node); i < children && count < 32; i++) {
+        TSNode child = ts_node_named_child(node, i);
+        if (OJNodeIs(child, partType)) parts[count++] = OJField(child, field);
+    }
+    return count ? [self selectorUseOfParts:parts count:count colons:YES] : nil;
+}
+
+- (void)addUsesUnder:(TSNode)node to:(NSMutableArray<OJUse *> *)uses {
+    OJUse *use = nil;
+    if (OJNodeIs(node, "objj_message_expression")) {
+        TSNode selector = OJField(node, "selector");
+        TSNode unary = ts_node_is_null(selector) || ts_node_named_child_count(selector) != 1 ? selector : ts_node_named_child(selector, 0);
+        if (!ts_node_is_null(selector)) {
+            use = [self selectorUseOf:selector unary:unary partType:"objj_message_keyword_argument" field:"keyword"];
+        }
+        use.message = YES;
+        TSNode receiver = OJField(node, "receiver");
+        if (!ts_node_is_null(receiver) && (OJNodeIs(receiver, "identifier") || OJNodeIs(receiver, "super") || OJNodeIs(receiver, "this"))) {
+            use.receiverName = [self textOfNode:receiver];
+        }
+    } else if (OJNodeIs(node, "objj_method_definition") || OJNodeIs(node, "objj_method_declaration")) {
+        use = [self selectorUseOf:node unary:OJField(node, "method_name") partType:"objj_method_parameter_part" field:"name_part"];
+        use.declaration = YES;
+    } else if (OJNodeIs(node, "objj_selector_name")) {
+        // @selector(a:b:): its text is the selector, its identifiers the parts
+        NSMutableArray<NSValue *> *ranges = [NSMutableArray array];
+        for (uint32_t i = 0, children = ts_node_named_child_count(node); i < children; i++) {
+            TSNode child = ts_node_named_child(node, i);
+            if (OJNodeIs(child, "objj_selector_identifier")) [ranges addObject:[NSValue valueWithRange:OJRangeOfNode(child)]];
+        }
+        if (ranges.count) {
+            use = [[OJUse alloc] init];
+            use.kind = OJUseKindSelector;
+            use.ranges = ranges;
+            NSArray<NSString *> *words = [[self textOfNode:node] componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            use.name = [words componentsJoinedByString:@""];
+        }
+    } else if (OJNodeIs(node, "identifier")) {
+        TSNode parent = ts_node_parent(node);
+        if (ts_node_is_null(parent) || !OJNodeIs(parent, "objj_selector_identifier")) {
+            use = [[OJUse alloc] init];
+            use.kind = OJUseKindName;
+            use.name = [self textOfNode:node];
+            use.ranges = @[ [NSValue valueWithRange:OJRangeOfNode(node)] ];
+            if (!ts_node_is_null(parent)) {
+                BOOL declared = (OJNodeIs(parent, "variable_declarator") && ts_node_eq(OJField(parent, "name"), node))
+                    || (OJNodeIs(parent, "objj_method_parameter_part") && ts_node_eq(OJField(parent, "parameter_name"), node))
+                    || OJNodeIs(parent, "formal_parameters");
+                use.variableDeclaration = declared;
+            }
+        }
+    }
+    if (use) [uses addObject:use];
+    for (uint32_t i = 0, children = ts_node_named_child_count(node); i < children; i++) {
+        [self addUsesUnder:ts_node_named_child(node, i) to:uses];
+    }
+}
+
+- (NSArray<OJUse *> *)uses {
+    if (!_uses) {
+        NSMutableArray<OJUse *> *uses = [NSMutableArray array];
+        [self addUsesUnder:_tree.rootNode to:uses];
+        [uses sortUsingComparator:^NSComparisonResult(OJUse *a, OJUse *b) {
+            NSUInteger first = a.ranges.firstObject.rangeValue.location, second = b.ranges.firstObject.rangeValue.location;
+            return first < second ? NSOrderedAscending : first > second ? NSOrderedDescending : NSOrderedSame;
+        }];
+        _uses = [uses copy];
+    }
+    return _uses;
+}
+
+- (OJUse *)useAtIndex:(NSUInteger)index {
+    for (OJUse *use in self.uses) {
+        for (NSValue *value in use.ranges) {
+            NSRange range = value.rangeValue;
+            if (index >= range.location && index <= NSMaxRange(range)) return use;
+        }
+    }
+    return nil;
+}
+
+- (OJDeclaration *)declarationAtIndex:(NSUInteger)index {
+    for (OJDeclaration *declaration in self.declarations) {
+        if (!NSLocationInRange(index, declaration.range) && index != NSMaxRange(declaration.range)) continue;
+        for (OJDeclaration *member in declaration.members) {
+            if (member.kind == OJDeclarationKindMethod && (NSLocationInRange(index, member.range) || index == NSMaxRange(member.range))) return member;
+        }
+        return declaration;
+    }
+    return nil;
+}
+
+- (NSArray<NSString *> *)variablesAtIndex:(NSUInteger)index {
+    OJDeclaration *inside = [self declarationAtIndex:index];
+    if (inside.kind != OJDeclarationKindMethod && inside.kind != OJDeclarationKindFunction) return @[];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (OJUse *use in self.uses) {
+        if (use.variableDeclaration && NSLocationInRange(use.ranges.firstObject.rangeValue.location, inside.range)
+            && ![names containsObject:use.name]) {
+            [names addObject:use.name];
+        }
+    }
+    return names;
 }
 
 - (NSUInteger)lineOfIndex:(NSUInteger)index {

@@ -34,7 +34,7 @@ There are four parts:
 | **Service provider** | `OJToolchain` and its subclasses (`OJNodeToolchain`, `OJGoToolchain`), `OJBuildOutput`, `OJTestOutput`, the language server's answers (`OJCompletion`, `OJNavigation`, `OJRenaming`). |
 | **Coordinator** | `OJLanguageServer` (a request to the object that answers it), `OJDebugAdapter` (a debugging session: the editor's requests and the browser's events). |
 | **Controller** | The extension's sheets (`OJUNewProjectSheet`, `OJUNewClassSheet`): they show templates and send the toolchain's command. |
-| **Interfacer** | `OJParser` (tree-sitter-objj), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
+| **Interfacer** | `OJParser` (tree-sitter-objj), `OJCompiledFramework` (a framework's static file), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
 
 ## Where responsibilities go
 
@@ -54,7 +54,10 @@ There are four parts:
 - **What the sources declare** is read by tree-sitter-objj and nothing
   else: the editor's colours and outline (the grammar's queries, in
   process), and the index (`OJParser`, in objj-lsp and wherever tests are
-  looked for). No regular expressions over source text.
+  looked for). No regular expressions over source text. A framework a
+  project carries compiled has no sources: what it declares is read from
+  its static file (`OJCompiledFramework`), where the compiler's own calls
+  say it.
 - **Making and finding** are the owning class's: `+[OJProject
   projectAtURL:]`, `+[OJToolchain toolchainForProject:]`, `-[OJSourceIndex
   declarationsNamed:]`. A declaration answers for itself: its range, its
@@ -137,6 +140,18 @@ There are four parts:
   locals, the class's instance variables); which class is its test case
   (the one named as the file, as OJUnit runs it).
 - **Collaborates with:** `OJParser`, `OJDeclaration`.
+
+### OJCompiledFramework — interfacer
+
+- **Knows:** a framework's name and its static file
+  (`Frameworks/AppKit/Browser.environment/AppKit.sj`): the files in it, as
+  an `@import` names them.
+- **Does:** reads what those files declare from the compiled JavaScript
+  (classes with their superclasses, categories, protocols, typedefs,
+  instance variables and methods with their parameters' names and types)
+  as `OJDeclaration`s that have a framework and a file there, and no
+  source.
+- **Collaborates with:** `OJDeclaration`, `OJSourceIndex`.
 
 ### OJDeclaration — information holder
 

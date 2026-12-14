@@ -31,9 +31,11 @@ endif
 
 ObjJKit_NEEDS_GUI = no
 ObjJKit_OBJC_FILES = \
+	Source/ObjJKit/OJCompiledFramework.m \
 	Source/ObjJKit/OJParser.m \
 	Source/ObjJKit/OJProject.m \
 	Source/ObjJKit/OJSourceFile.m \
+	Source/ObjJKit/OJSourceIndex.m \
 	Source/ObjJKit/OJToolOutput.m \
 	Source/ObjJKit/OJToolchain.m
 
@@ -47,10 +49,12 @@ ObjJKit_C_FILES = \
 	ThirdParty/tree-sitter-objj/src/scanner.c
 
 ObjJKit_HEADER_FILES = \
+	OJCompiledFramework.h \
 	OJDefines.h \
 	OJParser.h \
 	OJProject.h \
 	OJSourceFile.h \
+	OJSourceIndex.h \
 	OJToolOutput.h \
 	OJToolchain.h \
 	ObjJKit.h

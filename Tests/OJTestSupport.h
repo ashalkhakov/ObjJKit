@@ -51,3 +51,42 @@ static inline void OJWriteTool(NSString *path) {
     OJWrite(@"#!/bin/sh\nexit 0\n", path);
     [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:path error:NULL];
 }
+
+/// A framework's static file, as Cappuccino's compiler writes one: each of
+/// @a files (name, compiled JavaScript, in pairs) a path record and a text
+/// record, the text a static file of its own with what it imports.
+static inline NSString *OJStaticFile(NSArray<NSString *> *files) {
+    NSMutableString *text = [NSMutableString stringWithString:@"@STATIC;1.0;"];
+    for (NSUInteger i = 0; i + 1 < files.count; i += 2) {
+        NSString *code = files[i + 1];
+        NSString *inner = [NSString stringWithFormat:@"@STATIC;1.0;I;21;Foundation/CPObject.jS;4;e30=t;%lu;%@",
+                           (unsigned long)code.length, code];
+        [text appendFormat:@"p;%lu;%@t;%lu;%@", (unsigned long)files[i].length, files[i], (unsigned long)inner.length, inner];
+    }
+    return text;
+}
+
+/// A small AppKit: CPResponder, CPView on it with an instance variable, a
+/// class method and two instance methods, a category of CPObject, a
+/// protocol and a typedef.
+static inline NSString *OJSmallAppKit(void) {
+    NSString *responder = @"{var the_class = objj_allocateClassPair(CPObject, \"CPResponder\"),\nmeta_class = the_class.isa;"
+        @"objj_registerClassPair(the_class);\nclass_addMethods(the_class, [new objj_method(sel_getUid(\"nextResponder\"), "
+        @"function $CPResponder__nextResponder(self, _cmd)\n{\n    return self._next;\n}\n\n,[\"CPResponder\"])]);\n}\n";
+    NSString *view = @"objj_executeFile(\"CPResponder.j\", YES);var CPViewFlags = [\"a\", \"b\"];\n"
+        @"{var the_typedef = objj_allocateTypeDef(\"CPViewAutoresizing\");\nobjj_registerTypeDef(the_typedef);}"
+        @"{var the_protocol = objj_allocateProtocol(\"CPViewDelegate\");\nobjj_registerProtocol(the_protocol);\n"
+        @"protocol_addMethodDescriptions(the_protocol, [new objj_method(sel_getUid(\"viewDidLayout:\"), Nil\n,[\"void\",\"CPView\"])], true, true);\n}\n"
+        @"{var the_class = objj_allocateClassPair(CPResponder, \"CPView\"),\nmeta_class = the_class.isa;"
+        @"class_addIvars(the_class, [new objj_ivar(\"_frame\", \"CGRect\"), new objj_ivar(\"_tag\", \"int\")]);objj_registerClassPair(the_class);\n"
+        @"class_addMethods(the_class, [new objj_method(sel_getUid(\"frame\"), function $CPView__frame(self, _cmd)\n{\n"
+        @"    return [self._frame, objj_getClass(\"CPView\")][0];\n}\n\n,[\"CGRect\"]), "
+        @"new objj_method(sel_getUid(\"setFrame:display:\"), function $CPView__setFrame_display_(self, _cmd, aFrame, shouldDisplay)\n{\n"
+        @"    self._frame = aFrame;\n}\n\n,[\"void\",\"CGRect\",\"BOOL\"])]);\n"
+        @"class_addMethods(meta_class, [new objj_method(sel_getUid(\"keyPathsForValuesAffectingFrame\"), "
+        @"function $CPView__keyPathsForValuesAffectingFrame(self, _cmd)\n{\n    return nil;\n}\n\n,[\"CPSet\"])]);\n}\n"
+        @"{\nvar the_class = objj_getClass(\"CPObject\")\nif(!the_class) throw new SyntaxError(\"*** Could not find definition for class \\\"CPObject\\\"\");\n"
+        @"var meta_class = the_class.isa;class_addMethods(the_class, [new objj_method(sel_getUid(\"viewValue\"), "
+        @"function $CPObject__viewValue(self, _cmd)\n{\n    return nil;\n}\n\n,[\"id\"])]);\n}\n";
+    return OJStaticFile(@[ @"CPResponder.j", responder, @"CPView.j", view ]);
+}

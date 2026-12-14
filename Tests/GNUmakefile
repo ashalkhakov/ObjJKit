@@ -15,10 +15,12 @@ OBJC = clang
 BUNDLE_NAME = ObjJKitTests
 ObjJKitTests_NEEDS_GUI = no
 ObjJKitTests_OBJC_FILES = \
+	OJCompiledFrameworkTests.m \
 	OJParserTests.m \
 	OJProjectTests.m \
 	OJQueriesTests.m \
 	OJSourceFileTests.m \
+	OJSourceIndexTests.m \
 	OJToolOutputTests.m \
 	OJToolchainTests.m
 
