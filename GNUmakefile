@@ -53,7 +53,7 @@ ObjJKit_INCLUDE_DIRS = -ISource/ObjJKit/include -ISource/ObjJKit/include/ObjJKit
 	-IThirdParty/tree-sitter/lib/include -IThirdParty/tree-sitter/lib/src -IThirdParty/tree-sitter-objj/src
 ObjJKit_OBJCFLAGS += -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 \
 	-fconstant-string-class=NSConstantString -fobjc-exceptions -Wall -Wno-unused-parameter
-ObjJKit_CFLAGS += -std=gnu11 -fvisibility=hidden -w
+ObjJKit_CFLAGS += -std=gnu11 -fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DTREE_SITTER_HIDDEN_SYMBOLS -w
 ObjJKit_LIBRARIES_DEPEND_UPON += $(FND_LIBS) $(OBJC_LIBS)
 
 -include GNUmakefile.preamble

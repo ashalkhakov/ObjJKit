@@ -8,7 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0484A6749593C01CA20DACD1 /* outline-objj.scm */ = { isa = PBXBuildFile; fileRef = A745ABCF72B3FA22683E785C /* outline-objj.scm */; };
-		0497BF68B48AE382C73BAAC1 /* tree-sitter-objj/src/scanner.c */ = { isa = PBXBuildFile; fileRef = BE5148630D5D21246267C7DE /* tree-sitter-objj/src/scanner.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -w"; }; };
+		0497BF68B48AE382C73BAAC1 /* tree-sitter-objj/src/scanner.c */ = { isa = PBXBuildFile; fileRef = BE5148630D5D21246267C7DE /* tree-sitter-objj/src/scanner.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DTREE_SITTER_HIDDEN_SYMBOLS -w"; }; };
 		07CEF7E3DE1FEBD4382822DB /* OJParserTests.m */ = { isa = PBXBuildFile; fileRef = AA9BEE2960142B61C9CB8583 /* OJParserTests.m */; };
 		11F81F5B4E546FA7899F6135 /* ObjJKit.framework */ = { isa = PBXBuildFile; fileRef = 7809D44CCD0CA054510430F2 /* ObjJKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		1E4B321042C95BEE384B433F /* OJQueriesTests.m */ = { isa = PBXBuildFile; fileRef = 563B172AA6B1444D2E0AC95F /* OJQueriesTests.m */; };
@@ -19,7 +19,7 @@
 		52C0B3DDBCB4A961FC846A2B /* LanguageInfo.plist */ = { isa = PBXBuildFile; fileRef = 4ECFA44188876ABF8AD66F95 /* LanguageInfo.plist */; };
 		56A2CEBC2568B3A489F25E1E /* ObjJKit.framework */ = { isa = PBXBuildFile; fileRef = 7809D44CCD0CA054510430F2 /* ObjJKit.framework */; };
 		67346B90F6141D26244721A9 /* OJDefines.h */ = { isa = PBXBuildFile; fileRef = 9BF6F7F04543EBFC8F89DF7C /* OJDefines.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		68334D21C7298059FEDB231A /* tree-sitter/lib/src/lib.c */ = { isa = PBXBuildFile; fileRef = 7436DC2B77299C4EA948B1AC /* tree-sitter/lib/src/lib.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -w"; }; };
+		68334D21C7298059FEDB231A /* tree-sitter/lib/src/lib.c */ = { isa = PBXBuildFile; fileRef = 7436DC2B77299C4EA948B1AC /* tree-sitter/lib/src/lib.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DTREE_SITTER_HIDDEN_SYMBOLS -w"; }; };
 		68608E677D55FD7FD4EDE89B /* UDPieceTable.xcframework */ = { isa = PBXBuildFile; fileRef = 9F6AC23EDC8443F7E0919750 /* UDPieceTable.xcframework */; };
 		6890990D46A4B7EFC1543BE1 /* ObjJKit.h */ = { isa = PBXBuildFile; fileRef = 1809A3C01B81424FDC6300F9 /* ObjJKit.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		81B214B268A45634989A17A9 /* ObjJKit.framework */ = { isa = PBXBuildFile; fileRef = 7809D44CCD0CA054510430F2 /* ObjJKit.framework */; };
@@ -30,7 +30,7 @@
 		B13F7648D1BE873378E081FD /* LSPKit.xcframework */ = { isa = PBXBuildFile; fileRef = 37C324868906BAB74E12FA66 /* LSPKit.xcframework */; };
 		C5924AD6D0E012BB53454D01 /* outline-objj.scm */ = { isa = PBXBuildFile; fileRef = A745ABCF72B3FA22683E785C /* outline-objj.scm */; };
 		C6BA5805B386F960F189365C /* OJParser.h */ = { isa = PBXBuildFile; fileRef = AD7D636F6828A91D1E0370BB /* OJParser.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		CD7B445BEB8F45E87852D4DE /* tree-sitter-objj/src/parser.c */ = { isa = PBXBuildFile; fileRef = CF5E51B55E36C873CA5EC68A /* tree-sitter-objj/src/parser.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -w"; }; };
+		CD7B445BEB8F45E87852D4DE /* tree-sitter-objj/src/parser.c */ = { isa = PBXBuildFile; fileRef = CF5E51B55E36C873CA5EC68A /* tree-sitter-objj/src/parser.c */; settings = {COMPILER_FLAGS = "-fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DTREE_SITTER_HIDDEN_SYMBOLS -w"; }; };
 		D1BC70A8B7F70228009A63EC /* UDCodeKit.xcframework */ = { isa = PBXBuildFile; fileRef = B5F193D9295F7CDBFE400EF0 /* UDCodeKit.xcframework */; };
 		E47C58C1FEC7BD6599EBF27B /* outline-objj.scm */ = { isa = PBXBuildFile; fileRef = A745ABCF72B3FA22683E785C /* outline-objj.scm */; };
 		E51D7702EFF675395A5A4599 /* UDCodeKit.xcframework */ = { isa = PBXBuildFile; fileRef = B5F193D9295F7CDBFE400EF0 /* UDCodeKit.xcframework */; };

@@ -36,7 +36,7 @@ EXT_RESOURCES = make_list("UDCodeExtension/GNUmakefile", "ObjectiveJ_RESOURCE_FI
 EXT_TESTS = [t for t in make_list("UDCodeExtension/Tests/GNUmakefile", "ObjectiveJTests_OBJC_FILES") if not t.startswith("../")]
 # The C sources' flags, as the GNUmakefile gives them: tree-sitter's and the
 # generated parser's own warnings left alone, their symbols not exported.
-C_FLAGS = "-fvisibility=hidden -w"
+C_FLAGS = "-fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DTREE_SITTER_HIDDEN_SYMBOLS -w"
 
 objects = {}
 project_id = oid("project")
