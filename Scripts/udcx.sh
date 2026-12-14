@@ -11,10 +11,11 @@
 # signed (UDCode's docs/extensions.md).
 #
 # extension/ holds package.json (its version <version>), ObjectiveJ.bundle
-# with ObjJKit's library inside it (on GNUstep beside its binary, on a Mac
-# its Contents/Frameworks), and the licences: ObjJKit's (MIT) and those of
-# what is compiled into it, the tree-sitter runtime and the Objective-J
-# grammar (both MIT). What UDCode has itself (GNUstep, UDCodeKit) and the
+# with what it starts and links inside it (objj-lsp, the language server,
+# beside its binary; ObjJKit's library and LSPServerKit there too on
+# GNUstep, on a Mac in its Contents/Frameworks), and the licences:
+# ObjJKit's (MIT) and those of what is compiled into it, the tree-sitter
+# runtime and the Objective-J grammar (both MIT). What UDCode has itself (GNUstep, UDCodeKit) and the
 # system's are left out: the running UDCode's are used.
 set -euo pipefail
 version=${1:?version}
@@ -43,17 +44,22 @@ mkdir -p "$ext/Licenses"
 if [ "$platform" = darwin ]; then
   # Xcode put what it carries in Contents/Frameworks (its Embed Frameworks phase)
   ditto "$bundle" "$ext/ObjectiveJ.bundle"
+  [ -x "$ext/ObjectiveJ.bundle/Contents/MacOS/objj-lsp" ] || { echo "udcx: no objj-lsp in $bundle" >&2; exit 1; }
   if [ -n "${CODESIGN_IDENTITY:-}" ]; then
     for framework in "$ext/ObjectiveJ.bundle/Contents/Frameworks/"*.framework; do
       codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$framework"
     done
+    codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$ext/ObjectiveJ.bundle/Contents/MacOS/objj-lsp"
     codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$ext/ObjectiveJ.bundle"
   fi
 else
   cp -R "$bundle" "$ext/ObjectiveJ.bundle"
   rm -f "$ext/ObjectiveJ.bundle/stamp.make"
 
-  # The libraries it carries: those it links that the tree built, but
+  inside=$ext/ObjectiveJ.bundle
+
+  # What it carries: what its binary and its language server link that the
+  # tree built or the stack's Local domain holds (LSPServerKit), but
   # UDCode's own.
   own='^(lib)?(gnustep-|objc|dispatch|BlocksRuntime|DiagramKit|UDCodeKit|UDPieceTable|LSPKit)'
   dirs="$root/obj"
@@ -62,34 +68,46 @@ else
     [ -n "$dir" ] && dirs="$dirs:$dir"
   done
   if [ "$platform" = win32-x64 ]; then
-    binary=$(ls "$bundle"/*.dll | head -1)
-    linked=$(PATH="$dirs:$PATH" ldd "$binary")
-    carried=$(echo "$linked" | awk '{print $3}' | grep -iE "^$root/obj/" || true)
+    binaries=$(ls "$inside"/*.dll "$inside"/*.exe 2>/dev/null)
   else
-    binary=$bundle/ObjectiveJ
-    linked=$(LD_LIBRARY_PATH="$dirs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$binary")
-    carried=$(echo "$linked" | awk '$3 ~ /^\// {print $3}' | grep -E "^$root/obj/" || true)
+    binaries="$inside/ObjectiveJ $(ls "$inside"/objj-lsp 2>/dev/null)"
   fi
-  # (Windows' API sets, api-ms-win-*, are no files: ldd finds none)
-  if echo "$linked" | grep -v "api-ms-win-" | grep -q "not found"; then
-    echo "udcx: what it links is not all found:" >&2
-    echo "$linked" | grep -v "api-ms-win-" | grep "not found" >&2
-    exit 1
-  fi
-  [ -n "$carried" ] || { echo "udcx: $binary links none of the tree's libraries (ObjJKit)" >&2; exit 1; }
-  for lib in $carried; do
-    name=$(basename "$lib")
-    if echo "$name" | grep -qE "$own"; then continue; fi
-    cp -L "$lib" "$(dirname "$ext/ObjectiveJ.bundle/$(basename "$binary")")/$name"
-    echo "udcx: carries $name"
+  for tool in objj-lsp; do
+    ls "$inside/$tool" "$inside/$tool.exe" >/dev/null 2>&1 || { echo "udcx: no $tool in $bundle" >&2; exit 1; }
   done
+  count=0
+  for binary in $binaries; do
+    if [ "$platform" = win32-x64 ]; then
+      linked=$(PATH="$dirs:$PATH" ldd "$binary")
+      carried=$(echo "$linked" | awk '{print $3}' | grep -iE "/GNUstep/Local/|^$root/obj/" || true)
+    else
+      linked=$(LD_LIBRARY_PATH="$dirs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$binary")
+      carried=$(echo "$linked" | awk '$3 ~ /^\// {print $3}' | grep -E "/gnustep/Local/|^$root/obj/" || true)
+    fi
+    # (Windows' API sets, api-ms-win-*, are no files: ldd finds none)
+    if echo "$linked" | grep -v "api-ms-win-" | grep -q "not found"; then
+      echo "udcx: what $(basename "$binary") links is not all found:" >&2
+      echo "$linked" | grep -v "api-ms-win-" | grep "not found" >&2
+      exit 1
+    fi
+    for lib in $carried; do
+      name=$(basename "$lib")
+      if echo "$name" | grep -qE "$own"; then continue; fi
+      count=$((count + 1))
+      [ -e "$inside/$name" ] && continue
+      cp -L "$lib" "$inside/$name"
+      echo "udcx: carries $name"
+    done
+  done
+  [ "$count" -gt 0 ] || { echo "udcx: the bundle links none of the tree's libraries (ObjJKit)" >&2; exit 1; }
 
-  # On Linux each carried library finds the others beside it, as the bundle's
-  # binary does: a runpath is only its own library's. patchelf sets it.
+  # On Linux each carried library, and the tool, finds the others beside it,
+  # as the bundle's binary does: a runpath is only its own file's. patchelf
+  # sets it.
   if [ "$platform" != win32-x64 ]; then
     command -v patchelf >/dev/null || { echo "udcx: patchelf is needed (apt install patchelf)" >&2; exit 1; }
-    for lib in "$ext/ObjectiveJ.bundle"/lib*.so*; do
-      patchelf --set-rpath '$ORIGIN' "$lib"
+    for file in "$inside"/lib*.so* "$inside"/objj-lsp; do
+      [ -e "$file" ] && patchelf --set-rpath '$ORIGIN' "$file"
     done
   fi
 fi
@@ -110,7 +128,7 @@ for target in $targets; do
   <Metadata>
     <Identity Language="en-US" Id="objj" Version="$version" Publisher="ashalkhakov" TargetPlatform="$target"/>
     <DisplayName>Objective-J</DisplayName>
-    <Description xml:space="preserve">ObjectiveJ descriptions edited, their services called, in UDCode</Description>
+    <Description xml:space="preserve">Cappuccino applications in UDCode: Objective-J edited, built, tested and run</Description>
     <License>extension/LICENSE</License>
   </Metadata>
   <Installation><InstallationTarget Id="UDCode"/></Installation>

@@ -24,6 +24,7 @@
 @property (nonatomic, copy) NSArray<NSString *> *parameterTypes;
 @property (nonatomic, copy) NSString *frameworkName;
 @property (nonatomic, copy) NSString *frameworkFile;
+@property (nonatomic, copy) NSString *comment;
 
 - (instancetype)initWithKind:(OJDeclarationKind)kind name:(NSString *)name range:(NSRange)range nameRange:(NSRange)nameRange;
 @end

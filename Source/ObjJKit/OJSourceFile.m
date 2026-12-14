@@ -39,6 +39,61 @@
     return [NSString stringWithFormat:@"%@%@", _classMethod ? @"+" : @"", _name];
 }
 
+/// A method's selector's parts ("setFrame", "display"); a unary one's is its name.
+- (NSArray<NSString *> *)selectorParts {
+    if (![_name hasSuffix:@":"]) return @[ _name ];
+    NSArray<NSString *> *parts = [_name componentsSeparatedByString:@":"];
+    return [parts subarrayWithRange:NSMakeRange(0, parts.count - 1)];
+}
+
+- (NSString *)signature {
+    switch (_kind) {
+        case OJDeclarationKindClass:
+            return _superclassName ? [NSString stringWithFormat:@"@implementation %@ : %@", _name, _superclassName]
+                                   : [NSString stringWithFormat:@"@implementation %@", _name];
+        case OJDeclarationKindCategory:
+            return [NSString stringWithFormat:@"@implementation %@ (%@)", _name, _categoryName ?: @""];
+        case OJDeclarationKindProtocol:
+            return [NSString stringWithFormat:@"@protocol %@", _name];
+        case OJDeclarationKindInstanceVariable:
+            return _typeName ? [NSString stringWithFormat:@"%@ %@", _typeName, _name] : _name;
+        case OJDeclarationKindFunction:
+            return [NSString stringWithFormat:@"function %@(%@)", _name, [_parameterNames componentsJoinedByString:@", "]];
+        case OJDeclarationKindGlobal:
+            return _name;
+        case OJDeclarationKindTypedef:
+            return [NSString stringWithFormat:@"@typedef %@", _name];
+        case OJDeclarationKindMethod:
+            break;
+    }
+    NSMutableString *signature = [NSMutableString stringWithFormat:@"%@ (%@)", _classMethod ? @"+" : @"-", _typeName ?: @"id"];
+    if (![_name hasSuffix:@":"]) {
+        [signature appendString:_name];
+        return signature;
+    }
+    NSArray<NSString *> *parts = [self selectorParts];
+    for (NSUInteger i = 0; i < parts.count; i++) {
+        if (i) [signature appendString:@" "];
+        [signature appendFormat:@"%@:", parts[i]];
+        if (i < _parameterTypes.count) [signature appendFormat:@"(%@)", _parameterTypes[i]];
+        if (i < _parameterNames.count) [signature appendString:_parameterNames[i]];
+    }
+    return signature;
+}
+
+- (NSString *)completionFromPart:(NSUInteger)part placeholders:(BOOL)placeholders {
+    if (_kind != OJDeclarationKindMethod || ![_name hasSuffix:@":"]) return _name;
+    NSArray<NSString *> *parts = [self selectorParts];
+    NSMutableString *text = [NSMutableString string];
+    for (NSUInteger i = part; i < parts.count; i++) {
+        if (i > part) [text appendString:@" "];
+        NSString *parameter = i < _parameterNames.count ? _parameterNames[i] : @"value";
+        if (placeholders) [text appendFormat:@"%@:${%lu:%@}", parts[i], (unsigned long)(i - part + 1), parameter];
+        else [text appendFormat:@"%@:%@", parts[i], parameter];
+    }
+    return text;
+}
+
 @end
 
 @interface OJUse ()
@@ -131,11 +186,49 @@ static TSNode OJField(TSNode node, const char *name) {
     return names;
 }
 
+/// The comment whose last line is right above @a node (or above what wraps
+/// it alone), without its markers.
+- (NSString *)commentAbove:(TSNode)node {
+    TSNode parent = ts_node_parent(node);
+    if (!ts_node_is_null(parent) && (OJNodeIs(parent, "objj_implementation_member") || OJNodeIs(parent, "objj_instance_variable"))) {
+        node = parent;
+    }
+    TSNode before = ts_node_prev_named_sibling(node);
+    if (ts_node_is_null(before) || !OJNodeIs(before, "comment")) return nil;
+    if (ts_node_end_point(before).row + 1 < ts_node_start_point(node).row) return nil;
+    // the // lines above it are one comment
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    TSNode comment = before;
+    for (;;) {
+        NSString *text = [self textOfNode:comment];
+        if ([text hasPrefix:@"/*"]) {
+            text = [text substringWithRange:NSMakeRange(2, text.length >= 4 ? text.length - 4 : 0)];
+            for (NSString *line in [[text componentsSeparatedByString:@"\n"] reverseObjectEnumerator]) {
+                NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                while ([trimmed hasPrefix:@"*"]) trimmed = [[trimmed substringFromIndex:1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+                [lines insertObject:trimmed atIndex:0];
+            }
+            break;
+        }
+        while ([text hasPrefix:@"/"]) text = [text substringFromIndex:1];
+        [lines insertObject:[text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] atIndex:0];
+        TSNode earlier = ts_node_prev_named_sibling(comment);
+        if (ts_node_is_null(earlier) || !OJNodeIs(earlier, "comment") || ts_node_end_point(earlier).row + 1 != ts_node_start_point(comment).row
+            || [[self textOfNode:earlier] hasPrefix:@"/*"]) {
+            break;
+        }
+        comment = earlier;
+    }
+    NSString *joined = [[lines componentsJoinedByString:@"\n"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return joined.length ? joined : nil;
+}
+
 - (OJDeclaration *)declarationOfKind:(OJDeclarationKind)kind node:(TSNode)node name:(TSNode)name {
     if (ts_node_is_null(name)) return nil;
     OJDeclaration *declaration = [[OJDeclaration alloc] initWithKind:kind name:[self textOfNode:name]
                                                                range:OJRangeOfNode(node) nameRange:OJRangeOfNode(name)];
     declaration.file = self;
+    declaration.comment = [self commentAbove:node];
     return declaration;
 }
 
@@ -165,6 +258,7 @@ static TSNode OJField(TSNode node, const char *name) {
     OJDeclaration *method = [[OJDeclaration alloc] initWithKind:OJDeclarationKindMethod name:selector
                                                           range:OJRangeOfNode(node) nameRange:nameRange];
     method.file = self;
+    method.comment = [self commentAbove:node];
     method.classMethod = [_text characterAtIndex:method.range.location] == '+';
     method.parameterNames = parameters;
     if (types.count == parameters.count) method.parameterTypes = types;
@@ -385,6 +479,12 @@ static TSNode OJField(TSNode node, const char *name) {
     return nil;
 }
 
+- (OJDeclaration *)classAtIndex:(NSUInteger)index {
+    OJDeclaration *inside = [self declarationAtIndex:index];
+    if (inside.kind == OJDeclarationKindMethod) inside = inside.owner;
+    return inside.kind == OJDeclarationKindClass || inside.kind == OJDeclarationKindCategory ? inside : nil;
+}
+
 - (NSArray<NSString *> *)variablesAtIndex:(NSUInteger)index {
     OJDeclaration *inside = [self declarationAtIndex:index];
     if (inside.kind != OJDeclarationKindMethod && inside.kind != OJDeclarationKindFunction) return @[];
@@ -396,6 +496,11 @@ static TSNode OJField(TSNode node, const char *name) {
         }
     }
     return names;
+}
+
+- (NSUInteger)columnOfIndex:(NSUInteger)index {
+    NSUInteger line = [self lineOfIndex:index];
+    return index - _lineStarts[line - 1].unsignedIntegerValue;
 }
 
 - (NSUInteger)lineOfIndex:(NSUInteger)index {

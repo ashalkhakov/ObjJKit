@@ -23,6 +23,25 @@ The grammar is tree-sitter-objj, compiled into ObjJKit's library
 errors are not marked in the editor: the grammar still takes a selector
 part named `in` after a conditional expression for JavaScript's operator.
 
+## The language server
+
+`objj-lsp`, in the bundle beside its binary, is the mode's language server
+(`-[OJUExtension languageServerCommandForIdentifier:]`). It reads the
+folder UDCode opened: the project's sources (`OJSourceIndex`) and its
+compiled frameworks (`Frameworks/AppKit/Browser.environment/AppKit.sj` and
+the like, `OJCompiledFramework`), which say every class, method and type of
+Foundation and AppKit without their sources.
+
+| | |
+|---|---|
+| Completion | after `[receiver `, the receiver's methods (its class's, its superclasses' and their categories'; every class's where nothing says what the receiver is), going on with a selector's next part; after `@import <` the frameworks and their files, after `@import "` the project's files; elsewhere the method's variables, the class's instance variables, classes, protocols, functions and globals |
+| Jump to definition | a selector's methods, a class, a protocol, a function, a variable, an instance variable, an imported file. A framework's have no source to go to |
+| Find references | every send of a selector and every method that declares it; every use of a class, a function, an instance variable; a variable's uses in its method |
+| Hover | the declaration as it is written (`- (void)setFrame:(CGRect)aFrame display:(BOOL)shouldDisplay`), its class, its framework's file or the comment above it |
+| Rename | a selector (part for part), a class, a function, an instance variable, a variable, in every file of the project. What a framework declares is not renamed |
+| Symbols | a file's (Outline uses the grammar's), and the project's by name (Open Quickly's symbols) |
+| Diagnostics | an `@import` that names no file, a superclass no file or framework declares |
+
 ## A Cappuccino project
 
 A folder with Cappuccino's `Info.plist` (its keys are `CP…`) and a Jakefile

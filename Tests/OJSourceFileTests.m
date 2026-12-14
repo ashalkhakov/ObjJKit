@@ -114,6 +114,31 @@
     XCTAssertEqualObjects([self.file declarationAtIndex:[self.file.text rangeOfString:@"@outlet"].location].name, @"AppController");
 }
 
+- (void)testADeclarationSaysHowItReads {
+    OJDeclaration *class = [self declarationNamed:@"AppController" kind:OJDeclarationKindClass];
+    XCTAssertEqualObjects(class.signature, @"@implementation AppController : CPObject");
+    XCTAssertEqualObjects(class.comment, @"The application's delegate.");
+    OJDeclaration *greet = class.members[4], *shared = class.members[2];
+    XCTAssertEqualObjects(greet.signature, @"- (CPString)greet:(CPString)aName with:(int)count");
+    XCTAssertEqualObjects(shared.signature, @"+ (id)shared");
+    XCTAssertNil(greet.comment);
+    XCTAssertEqualObjects([greet completionFromPart:0 placeholders:YES], @"greet:${1:aName} with:${2:count}");
+    XCTAssertEqualObjects([greet completionFromPart:1 placeholders:NO], @"with:count");
+    XCTAssertEqualObjects([shared completionFromPart:0 placeholders:YES], @"shared");
+    XCTAssertEqualObjects(class.members[0].signature, @"CPWindow theWindow");
+    XCTAssertEqualObjects([self declarationNamed:@"helper" kind:OJDeclarationKindFunction].signature, @"function helper(a, b)");
+    XCTAssertEqualObjects([self declarationNamed:@"CPString" kind:OJDeclarationKindCategory].signature, @"@implementation CPString (Shout)");
+
+    OJSourceFile *commented = [[OJSourceFile alloc] initWithText:@"@implementation A : B\n\n// Runs it,\n// twice.\n- (void)run\n{\n}\n\n"
+                               @"/*\n * Stops it.\n */\n- (void)stop\n{\n}\n\n// far above\n\n- (void)other\n{\n}\n@end\n" path:nil];
+    NSArray<OJDeclaration *> *members = commented.declarations.firstObject.members;
+    XCTAssertEqualObjects(members[0].comment, @"Runs it,\ntwice.");
+    XCTAssertEqualObjects(members[1].comment, @"Stops it.");
+    XCTAssertNil(members[2].comment);
+    XCTAssertEqual([commented columnOfIndex:members[0].nameRange.location], 8u);
+    XCTAssertEqual([commented lineOfIndex:members[0].nameRange.location], 5u);
+}
+
 - (void)testATestFilesCaseIsTheClassNamedAsTheFile {
     OJSourceFile *test = [OJSourceFile sourceFileAtPath:OJResourcePath(@"Fixtures/Hello/Test/HelloTest.j")];
     XCTAssertEqualObjects(test.testCase.name, @"HelloTest");

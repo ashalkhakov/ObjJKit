@@ -22,10 +22,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface OJSourceIndex : NSObject
 
-- (instancetype)initWithProject:(OJProject *)project;
+/// @a project's; nil: of the files texts are given for, and no others.
+- (instancetype)initWithProject:(nullable OJProject *)project;
 - (instancetype)init NS_UNAVAILABLE;
 
-@property (nonatomic, readonly, strong) OJProject *project;
+@property (nonatomic, readonly, strong, nullable) OJProject *project;
 
 /// The project's own files' paths, and each as read: the text given for it
 /// (an editor's), else the file's. nil: no such file.

@@ -194,8 +194,8 @@ There are four parts:
 - **Knows:** the folder's `OJProject` and its `OJSourceIndex`; the open
   documents, whose text is the editor's and not the file's.
 - **Does:** gives a changed document's text to its `OJSourceFile`; gives a
-  document's diagnostics (its syntax errors, an import that names no file,
-  a class implemented with no such superclass).
+  document's diagnostics (an import that names no file, a class implemented
+  with no such superclass).
 
 ### OJCompletion, OJNavigation, OJRenaming — service providers
 

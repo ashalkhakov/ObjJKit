@@ -14,11 +14,17 @@ responsible for.
 - **ObjJKit**, the library: Objective-J parsed with
   [tree-sitter-objj](https://github.com/enquora-net/tree-sitter-objj)
   (`OJParser`, `OJSyntaxTree`, `OJQuery`), a file's declarations
-  (`OJSourceFile`), a project (`OJProject`) and its toolchain's commands and
-  output (`OJToolchain`, `OJBuildOutput`, `OJTestOutput`).
+  and uses (`OJSourceFile`), a project's and its compiled frameworks'
+  declarations by name and by selector (`OJSourceIndex`,
+  `OJCompiledFramework`), a project (`OJProject`) and its toolchain's
+  commands and output (`OJToolchain`, `OJBuildOutput`, `OJTestOutput`).
+- **objj-lsp** (`Source/objj-lsp`), the Objective-J language server, on
+  [LSPServerKit](https://github.com/ashalkhakov/LSPServerKit): completion,
+  definitions, references, hover, rename, symbols and diagnostics.
 - **UDCodeExtension**, UDCode's Objective-J extension
   ([docs/UDCODE.md](docs/UDCODE.md)): `.j` files and Jakefiles coloured and
-  outlined; a Cappuccino project built with its toolchain, its errors in
+  outlined, with objj-lsp as their language server; a Cappuccino project
+  built with its toolchain, its errors in
   Issues, its OJUnit tests in the Test navigator.
 
 ## Building

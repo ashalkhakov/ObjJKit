@@ -58,4 +58,21 @@
     XCTAssertNil([[UDTreeSitterOutline alloc] initWithLanguageFunc:language query:@"(no_such_node) @symbol.class"]);
 }
 
+- (void)testItsLanguageServerIsInTheBundle {
+    // the built extension: beside the tests' bundle (Xcode), or above its folder (gnustep-make)
+    NSString *tests = [NSBundle bundleForClass:[self class]].bundlePath.stringByDeletingLastPathComponent;
+    NSBundle *bundle = nil;
+    for (NSString *folder in @[ tests, tests.stringByDeletingLastPathComponent ]) {
+        bundle = bundle ?: [NSBundle bundleWithPath:[folder stringByAppendingPathComponent:@"ObjectiveJ.bundle"]];
+    }
+    XCTAssertNotNil(bundle);
+    OJUExtension *extension = [[OJUExtension alloc] init];
+    [extension extensionDidLoad:bundle];
+    NSArray<NSString *> *command = [extension languageServerCommandForIdentifier:OJUObjectiveJMode];
+    XCTAssertEqual(command.count, 1u);
+    XCTAssertEqualObjects(command.firstObject.lastPathComponent.stringByDeletingPathExtension, @"objj-lsp");
+    XCTAssertTrue([[NSFileManager defaultManager] isExecutableFileAtPath:command.firstObject], @"%@", command);
+    XCTAssertNil([extension languageServerCommandForIdentifier:@"javascript"]);
+}
+
 @end

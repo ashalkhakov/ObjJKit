@@ -9,9 +9,12 @@
 
 NSString *const OJUObjectiveJMode = @"objj";
 
-@implementation OJUExtension
+@implementation OJUExtension {
+    NSBundle *_bundle;
+}
 
 - (void)extensionDidLoad:(NSBundle *)bundle {
+    _bundle = bundle;
 }
 
 - (void)extensionWillUnload:(NSBundle *)bundle {
@@ -19,6 +22,12 @@ NSString *const OJUObjectiveJMode = @"objj";
 
 - (NSArray<Class> *)buildSystemClasses {
     return @[ [OJUBuildSystem class] ];
+}
+
+- (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {
+    if (![identifier isEqualToString:OJUObjectiveJMode]) return nil;
+    NSString *tool = [_bundle ?: [NSBundle bundleForClass:[self class]] pathForAuxiliaryExecutable:@"objj-lsp"];
+    return tool ? @[ tool ] : nil;
 }
 
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {

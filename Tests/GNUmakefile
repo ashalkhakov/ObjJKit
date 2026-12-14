@@ -22,16 +22,22 @@ ObjJKitTests_OBJC_FILES = \
 	OJSourceFileTests.m \
 	OJSourceIndexTests.m \
 	OJToolOutputTests.m \
-	OJToolchainTests.m
+	OJToolchainTests.m \
+	OJLanguageServerTests.m \
+	../Source/objj-lsp/OJCompletion.m \
+	../Source/objj-lsp/OJLanguageServer.m \
+	../Source/objj-lsp/OJNavigation.m \
+	../Source/objj-lsp/OJRenaming.m \
+	../Source/objj-lsp/OJWorkspace.m
 
 # The mode's queries, the extension's: tested here, where the parser is.
 ObjJKitTests_RESOURCE_FILES = \
 	Fixtures \
 	../UDCodeExtension/Resources/highlights-objj.scm \
 	../UDCodeExtension/Resources/outline-objj.scm
-ObjJKitTests_INCLUDE_DIRS = -I../Source/ObjJKit/include -I.
+ObjJKitTests_INCLUDE_DIRS = -I../Source/ObjJKit/include -I. -I../Source/objj-lsp
 ObjJKitTests_LIB_DIRS = -L../obj
-ObjJKitTests_OBJC_LIBS += -lObjJKit -lXCTest
+ObjJKitTests_OBJC_LIBS += -lObjJKit -lLSPServerKit -lXCTest
 
 ADDITIONAL_OBJCFLAGS += -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 \
 	-fconstant-string-class=NSConstantString -fobjc-exceptions -Wall -Wno-unused-parameter

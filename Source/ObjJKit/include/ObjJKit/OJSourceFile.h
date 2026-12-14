@@ -55,6 +55,17 @@ typedef NS_ENUM(NSInteger, OJDeclarationKind) {
 @property (nonatomic, readonly, copy, nullable) NSString *frameworkName;
 @property (nonatomic, readonly, copy, nullable) NSString *frameworkFile;
 
+/// The comment right above it in its source, its markers left out; nil: none.
+@property (nonatomic, readonly, copy, nullable) NSString *comment;
+/// As it is declared, on one line: "- (void)setFrame:(CGRect)aFrame
+/// display:(BOOL)shouldDisplay", "@implementation CPView : CPResponder".
+@property (nonatomic, readonly, copy) NSString *signature;
+/// What completing it writes: its name; a method's selector with its
+/// parameters between the parts ("setFrame:aFrame display:shouldDisplay"),
+/// each a snippet's placeholder (@a placeholders: "${1:aFrame}"), from the
+/// part numbered @a part on (0: all of it).
+- (NSString *)completionFromPart:(NSUInteger)part placeholders:(BOOL)placeholders;
+
 /// A class's tests, as OJUnit runs them: its instance methods named test…
 /// that take nothing.
 @property (nonatomic, readonly, copy) NSArray<OJDeclaration *> *testMethods;
@@ -118,12 +129,17 @@ typedef NS_ENUM(NSInteger, OJUseKind) {
 /// The method @a index is in, else the class, category, protocol or
 /// function; nil: it is in none.
 - (nullable OJDeclaration *)declarationAtIndex:(NSUInteger)index;
+/// The class or category @a index is in, in a method of it or not; nil: it
+/// is in none.
+- (nullable OJDeclaration *)classAtIndex:(NSUInteger)index;
 /// The variables of the method or function @a index is in: the names of
 /// its parameters and of what it declares (var).
 - (NSArray<NSString *> *)variablesAtIndex:(NSUInteger)index;
 
-/// The line (from 1) @a index of the text is on.
+/// The line (from 1) @a index of the text is on, and how far into it (in
+/// UTF-16 units, from 0).
 - (NSUInteger)lineOfIndex:(NSUInteger)index;
+- (NSUInteger)columnOfIndex:(NSUInteger)index;
 
 @end
 

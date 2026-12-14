@@ -31,6 +31,9 @@ TESTS = make_list("Tests/GNUmakefile", "ObjJKitTests_OBJC_FILES")  # X.m
 TEST_RESOURCES = make_list("Tests/GNUmakefile", "ObjJKitTests_RESOURCE_FILES")  # Fixtures, ../UDCodeExtension/Resources/X.scm
 # UDCode's Objective-J extension: its sources and resources, and its tests'
 # own sources (the rest are the extension's).
+# objj-lsp, the language server: its sources; all but its main are the
+# tests' too.
+LSP_SOURCES = make_list("Source/objj-lsp/GNUmakefile", "objj-lsp_OBJC_FILES")  # X.m
 EXT_SOURCES = make_list("UDCodeExtension/GNUmakefile", "ObjectiveJ_OBJC_FILES")  # X.m
 EXT_RESOURCES = make_list("UDCodeExtension/GNUmakefile", "ObjectiveJ_RESOURCE_FILES")  # Resources/X
 EXT_TESTS = [t for t in make_list("UDCodeExtension/Tests/GNUmakefile", "ObjectiveJTests_OBJC_FILES") if not t.startswith("../")]
@@ -128,7 +131,10 @@ c_refs = [fileref(p, "/".join(p.split("/")[1:]), ftype(p)) for p in C_SOURCES]
 header_refs = [fileref("Source/ObjJKit/include/ObjJKit/" + h, h, ftype(h)) for h in HEADERS]
 private_headers = sorted(p for p in os.listdir(os.path.join(ROOT, "Source/ObjJKit")) if p.endswith(".h"))
 private_refs = [fileref("Source/ObjJKit/" + h, h, ftype(h)) for h in private_headers]
-test_refs = [fileref("Tests/" + t, t, ftype(t)) for t in TESTS]
+test_refs = [fileref("Tests/" + t, t, ftype(t)) for t in TESTS if not t.startswith("../")]
+lsp_refs = [fileref("Source/objj-lsp/" + t, t, ftype(t)) for t in LSP_SOURCES]
+lsp_headers = [fileref("Source/objj-lsp/" + h, h, ftype(h))
+               for h in sorted(p for p in os.listdir(os.path.join(ROOT, "Source/objj-lsp")) if p.endswith(".h"))]
 test_support = [fileref("Tests/" + h, h, ftype(h)) for h in sorted(p for p in os.listdir(os.path.join(ROOT, "Tests")) if p.endswith(".h"))]
 fixtures = folderref("Tests/Fixtures", "Fixtures")
 
@@ -164,9 +170,12 @@ appkit = sdk_framework("AppKit")
 # UDCode's SDK (its udcodekit archive, in .deps): what the extension builds
 # on, the running UDCode's at run time.
 udcode_sdk = [xcframework(n) for n in ("UDCodeKit", "UDPieceTable", "LSPKit")]
+# What the tools speak LSP with (.deps too): linked by them, carried by the extension.
+lsp_server_kit = xcframework("LSPServerKit")
 
 p_fw = product("ObjJKit", ".framework", "wrapper.framework")
 p_tests = product("ObjJKitTests", ".xctest", "wrapper.cfbundle")
+p_lsp = product("objj-lsp", "", "compiled.mach-o.executable")
 p_ext = product("ObjectiveJ", ".bundle", "wrapper.cfbundle")
 p_ext_tests = product("ObjectiveJTests", ".xctest", "wrapper.cfbundle")
 
@@ -178,10 +187,18 @@ fw_sources = phase("PBXSourcesBuildPhase", "ObjJKit", "Sources",
                    + [buildfile("ObjJKit", r, objects[r][0], '{COMPILER_FLAGS = "%s"; }' % C_FLAGS) for r in c_refs])
 fw_frameworks = phase("PBXFrameworksBuildPhase", "ObjJKit", "Frameworks", [])
 
+lsp_sources = phase("PBXSourcesBuildPhase", "objj-lsp", "Sources",
+                    [buildfile("objj-lsp", r, objects[r][0]) for r in lsp_refs])
+lsp_frameworks = phase("PBXFrameworksBuildPhase", "objj-lsp", "Frameworks",
+                       [buildfile("objj-lsp", p_fw, "ObjJKit.framework"),
+                        buildfile("objj-lsp", lsp_server_kit, "LSPServerKit.framework")])
+
 t_sources = phase("PBXSourcesBuildPhase", "ObjJKitTests", "Sources",
-                  [buildfile("ObjJKitTests", r, objects[r][0]) for r in test_refs])
+                  [buildfile("ObjJKitTests", r, objects[r][0]) for r in test_refs]
+                  + [buildfile("ObjJKitTests", r, objects[r][0]) for r in lsp_refs if objects[r][0] != "main.m"])
 t_frameworks = phase("PBXFrameworksBuildPhase", "ObjJKitTests", "Frameworks",
-                     [buildfile("ObjJKitTests", p_fw, "ObjJKit.framework")])
+                     [buildfile("ObjJKitTests", p_fw, "ObjJKit.framework"),
+                      buildfile("ObjJKitTests", lsp_server_kit, "LSPServerKit.framework")])
 t_resources = phase("PBXResourcesBuildPhase", "ObjJKitTests", "Resources",
                     [buildfile("ObjJKitTests", r, objects[r][0]) for r in test_resource_refs])
 
@@ -199,8 +216,19 @@ ext_embed = add(oid("phase", "ObjectiveJ", "embed"), "Embed Frameworks", [
     ("buildActionMask", "2147483647"),
     ("dstPath", '""'),
     ("dstSubfolderSpec", "10"),
-    ("files", names([buildfile("ObjectiveJ.embed", r, c, EMBED) for r, c in EXT_LINKED[:1]])),
+    ("files", names([buildfile("ObjectiveJ.embed", r, c, EMBED)
+                     for r, c in EXT_LINKED[:1] + [(lsp_server_kit, "LSPServerKit.framework")]])),
     ("name", '"Embed Frameworks"'),
+    ("runOnlyForDeploymentPostprocessing", "0"),
+])
+# The tools it starts, beside its binary (-[NSBundle pathForAuxiliaryExecutable:]).
+ext_tools = add(oid("phase", "ObjectiveJ", "tools"), "Copy Tools", [
+    ("isa", "PBXCopyFilesBuildPhase"),
+    ("buildActionMask", "2147483647"),
+    ("dstPath", '""'),
+    ("dstSubfolderSpec", "6"),
+    ("files", names([buildfile("ObjectiveJ.tools", p_lsp, "objj-lsp", "{ATTRIBUTES = (CodeSignOnCopy, ); }")])),
+    ("name", '"Copy Tools"'),
     ("runOnlyForDeploymentPostprocessing", "0"),
 ])
 ext_tests_sources = phase("PBXSourcesBuildPhase", "ObjectiveJTests", "Sources",
@@ -212,15 +240,16 @@ ext_tests_frameworks = phase("PBXFrameworksBuildPhase", "ObjectiveJTests", "Fram
                              [buildfile("ObjectiveJTests", r, c) for r, c in EXT_LINKED])
 
 # ---------------------------------------------------------------- groups
-g_products = group("products", "Products", [p_fw, p_tests, p_ext, p_ext_tests])
+g_products = group("products", "Products", [p_fw, p_tests, p_lsp, p_ext, p_ext_tests])
 g_main = group("main", None, [
     group("source", "ObjJKit", [group("public", "Public", header_refs)] + private_refs + src_refs),
+    group("objj-lsp", "objj-lsp", lsp_headers + lsp_refs),
     group("thirdparty", "ThirdParty", c_refs),
     group("tests", "Tests", test_support + test_refs + [fixtures]),
     group("extension", "UDCodeExtension", sorted(ext_refs.values(), key=lambda r: objects[r][0].lower())
           + [group("extension-tests", "Tests", ext_test_refs)]),
     group("configs", "Configs", [cfg_refs[c] for c in CONFIGS]),
-    group("frameworks", "Frameworks", [appkit] + udcode_sdk),
+    group("frameworks", "Frameworks", [appkit] + udcode_sdk + [lsp_server_kit]),
     g_products,
 ])
 
@@ -261,8 +290,15 @@ FRAMEWORK = {
     "PRODUCT_BUNDLE_IDENTIFIER": "io.github.ashalkhakov.ObjJKit",
     "SKIP_INSTALL": "YES",
 }
+# In the extension's Contents/MacOS: the frameworks it loads are the
+# extension's (Contents/Frameworks); beside it where it is built.
+TOOL_SETTINGS = {
+    "LD_RUNPATH_SEARCH_PATHS": '("$(inherited)", "@executable_path/../Frameworks", "@executable_path")',
+    "PRODUCT_NAME": q("$(TARGET_NAME)"),
+    "SKIP_INSTALL": "YES",
+}
 TESTS_SETTINGS = {
-    "HEADER_SEARCH_PATHS": '("$(SRCROOT)/Tests")',
+    "HEADER_SEARCH_PATHS": '("$(SRCROOT)/Tests", "$(SRCROOT)/Source/objj-lsp")',
     "LD_RUNPATH_SEARCH_PATHS": '("$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks")',
     "PRODUCT_BUNDLE_IDENTIFIER": "io.github.ashalkhakov.ObjJKitTests",
 }
@@ -289,6 +325,7 @@ EXT_TESTS_SETTINGS = {
 cl_project = configs("PBXProject \"ObjJKit\"", {}, {}, base=False)
 cl_fw = configs("PBXNativeTarget \"ObjJKit\"", FRAMEWORK, FRAMEWORK)
 cl_tests = configs("PBXNativeTarget \"ObjJKitTests\"", TESTS_SETTINGS, TESTS_SETTINGS)
+cl_lsp = configs("PBXNativeTarget \"objj-lsp\"", TOOL_SETTINGS, TOOL_SETTINGS)
 cl_ext = configs("PBXNativeTarget \"ObjectiveJ\"", EXT_SETTINGS, EXT_SETTINGS)
 cl_ext_tests = configs("PBXNativeTarget \"ObjectiveJTests\"", EXT_TESTS_SETTINGS, EXT_TESTS_SETTINGS)
 
@@ -327,8 +364,11 @@ t_fw = target("ObjJKit", cl_fw, [fw_headers, fw_sources, fw_frameworks], [], p_f
 t_tests = target("ObjJKitTests", cl_tests, [t_sources, t_frameworks, t_resources],
                  [dependency("ObjJKitTests", t_fw, "ObjJKit")], p_tests,
                  "com.apple.product-type.bundle.unit-test")
-t_ext = target("ObjectiveJ", cl_ext, [ext_sources, ext_resources, ext_frameworks, ext_embed],
-               [dependency("ObjectiveJ", t_fw, "ObjJKit")], p_ext, "com.apple.product-type.bundle")
+t_lsp = target("objj-lsp", cl_lsp, [lsp_sources, lsp_frameworks], [dependency("objj-lsp", t_fw, "ObjJKit")], p_lsp,
+               "com.apple.product-type.tool")
+t_ext = target("ObjectiveJ", cl_ext, [ext_sources, ext_resources, ext_frameworks, ext_embed, ext_tools],
+               [dependency("ObjectiveJ", t_fw, "ObjJKit"), dependency("ObjectiveJ", t_lsp, "objj-lsp")], p_ext,
+               "com.apple.product-type.bundle")
 t_ext_tests = target("ObjectiveJTests", cl_ext_tests, [ext_tests_sources, ext_tests_resources, ext_tests_frameworks],
                      [dependency("ObjectiveJTests", t_fw, "ObjJKit")], p_ext_tests, "com.apple.product-type.bundle.unit-test")
 
@@ -344,7 +384,7 @@ add(project_id, "Project object", [
     ("productRefGroup", "%s /* Products */" % g_products),
     ("projectDirPath", '""'),
     ("projectRoot", '""'),
-    ("targets", names([t_fw, t_tests, t_ext, t_ext_tests])),
+    ("targets", names([t_fw, t_tests, t_lsp, t_ext, t_ext_tests])),
 ])
 
 

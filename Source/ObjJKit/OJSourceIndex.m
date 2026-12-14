@@ -48,7 +48,7 @@
 
 - (NSArray<NSString *> *)paths {
     if (!_paths) {
-        NSMutableArray<NSString *> *paths = [_project.sourceFiles mutableCopy];
+        NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:_project.sourceFiles ?: @[]];
         // an editor's file not saved yet is the project's too
         for (NSString *path in [_texts.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
             if (![paths containsObject:path]) [paths addObject:path];
@@ -204,10 +204,12 @@
 - (NSString *)classOfReceiver:(NSString *)receiver inFile:(OJSourceFile *)file atIndex:(NSUInteger)index classSide:(BOOL *)classSide {
     BOOL isSelf = [receiver isEqualToString:@"self"], isSuper = [receiver isEqualToString:@"super"];
     if (isSelf || isSuper) {
-        OJDeclaration *method = [file declarationAtIndex:index];
-        if (method.kind != OJDeclarationKindMethod || !method.owner || method.owner.kind == OJDeclarationKindProtocol) return nil;
-        if (classSide) *classSide = method.classMethod;
-        return isSelf ? method.owner.name : [self superclassOfClassNamed:method.owner.name];
+        // text being typed may not read as a method yet: its class still says whose it is
+        OJDeclaration *inside = [file declarationAtIndex:index];
+        OJDeclaration *class = [file classAtIndex:index];
+        if (!class) return nil;
+        if (classSide) *classSide = inside.kind == OJDeclarationKindMethod && inside.classMethod;
+        return isSelf ? class.name : [self superclassOfClassNamed:class.name];
     }
     // a variable of that name hides a class's
     if ([[file variablesAtIndex:index] containsObject:receiver]) return nil;

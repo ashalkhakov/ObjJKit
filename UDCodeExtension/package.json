@@ -2,7 +2,7 @@
   "name": "objj",
   "publisher": "ashalkhakov",
   "displayName": "Objective-J",
-  "description": "Cappuccino in UDCode: Objective-J files and Jakefiles coloured and outlined",
+  "description": "Cappuccino applications in UDCode: Objective-J edited, built, tested and run",
   "version": "0.0.0",
   "license": "MIT",
   "repository": "https://github.com/ashalkhakov/ObjJKit",
