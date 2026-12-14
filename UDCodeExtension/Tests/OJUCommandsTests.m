@@ -143,7 +143,7 @@
     NSString *capp = [tools stringByAppendingPathComponent:@"capp"];
     [self write:@"#!/bin/sh\nif [ \"$2\" = --list-templates ]; then echo Application; echo NibApplication; exit 0; fi\n"
                 @"[ \"$3\" = Application ] || { echo \"no template $3\"; exit 0; }\n"
-                @"mkdir \"$4\" && printf '<plist version=\"1.0\"><dict><key>CPBundleName</key><string>New</string></dict></plist>' > \"$4/Info.plist\""
+                @"mkdir \"$4\" && printf '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<plist version=\"1.0\"><dict><key>CPBundleName</key><string>New</string></dict></plist>' > \"$4/Info.plist\""
                 @" && touch \"$4/Jakefile\"\n" to:@"bin/capp"];
     [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:capp error:NULL];
     OJUNewProjectDialog *dialog = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain location:self.folder];

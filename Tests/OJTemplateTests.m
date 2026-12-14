@@ -132,9 +132,8 @@
 
     // capp gen as it is: the folder made, ending 0 whether it made one or not
     OJWrite(@"#!/bin/sh\n[ \"$3\" = Application ] || { echo \"no template $3\" >&2; exit 0; }\n"
-            @"mkdir \"$4\" && printf '<plist version=\"1.0\"><dict><key>CPBundleName</key><string>New</string></dict></plist>' > \"$4/Info.plist\""
+            @"mkdir \"$4\" && printf '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<plist version=\"1.0\"><dict><key>CPBundleName</key><string>New</string></dict></plist>' > \"$4/Info.plist\""
             @" && touch \"$4/Jakefile\"\n", capp);
-    [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:capp error:NULL];
     NSString *made = [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"New"];
     NSError *error = nil;
     OJProject *project = [toolchain makeProjectAtPath:made template:application error:&error];
