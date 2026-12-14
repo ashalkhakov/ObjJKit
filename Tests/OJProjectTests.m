@@ -101,9 +101,11 @@
 
 - (void)testItsSettingsNameWhereAFrameworksSourcesAre {
     XCTAssertNil([self.project sourceFolderOfFramework:@"AppKit"]);
-    OJWrite(@"{ \"cappuccino\": { \"sources\": { \"AppKit\": \"/src/cappuccino/AppKit\", \"CoreData\": \"../CoreData\", \"Other\": 1 } } }",
-            [self path:@".udcode/settings.json"]);
-    XCTAssertEqualObjects([self.project sourceFolderOfFramework:@"AppKit"], @"/src/cappuccino/AppKit");
+    OJWrite(@"{}", [self path:@".udcode/settings.json"]);
+    NSString *elsewhere = [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"cappuccino/AppKit"];
+    NSDictionary *settings = @{ @"cappuccino": @{ @"sources": @{ @"AppKit": elsewhere, @"CoreData": @"../CoreData", @"Other": @1 } } };
+    [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL] writeToFile:[self path:@".udcode/settings.json"] atomically:YES];
+    XCTAssertEqualObjects([self.project sourceFolderOfFramework:@"AppKit"], elsewhere);
     XCTAssertEqualObjects([self.project sourceFolderOfFramework:@"CoreData"],
                           [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"CoreData"]);
     XCTAssertNil([self.project sourceFolderOfFramework:@"Other"]);
