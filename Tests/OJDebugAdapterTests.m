@@ -188,7 +188,7 @@
 /// A page that runs a file as Objective-J's runtime in a browser does: a
 /// function made of its compiled text, named by a sourceURL, with its map.
 - (void)writeProject {
-    OJWrite(@"<plist version=\"1.0\"><dict><key>CPBundleName</key><string>Counted</string></dict></plist>",
+    OJWrite(@"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CPBundleName</key><string>Counted</string></dict></plist>",
             [self.folder stringByAppendingPathComponent:@"Info.plist"]);
     OJWrite(@"", [self.folder stringByAppendingPathComponent:@"Jakefile"]);
     OJWrite(@"var total = 0;\nfor (var i = 0; i < 3; i++)\n    total += i;\nconsole.log('total ' + total);\nwindow.done = total;\n",

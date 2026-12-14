@@ -44,7 +44,7 @@
     [super setUp];
     [NSApplication sharedApplication];
     self.folder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
-    [self write:@"<plist version=\"1.0\"><dict><key>CPBundleName</key><string>Hello</string></dict></plist>" to:@"Info.plist"];
+    [self write:@"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CPBundleName</key><string>Hello</string></dict></plist>" to:@"Info.plist"];
     [self write:@"" to:@"Jakefile"];
     [self write:@"@implementation AppController : CPObject\n@end\n" to:@"AppController.j"];
     self.workbench = [[OJUTestWorkbench alloc] init];
