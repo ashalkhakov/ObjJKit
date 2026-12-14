@@ -8,7 +8,9 @@
 
 #import <XCTest/XCTest.h>
 #import <UDCodeKit/UDCodeKit.h>
+#import "OJUBrowserDebugger.h"
 #import "OJUBuildSystem.h"
+#import "OJUExtension.h"
 #import "OJUTestRunner.h"
 
 @interface OJUProjectTests : XCTestCase
@@ -68,9 +70,33 @@
     OJUBuildSystem *build = [[OJUBuildSystem alloc] initWithProject:self.project];
     NSDictionary *expected = @{ @"build": jake, @"clean": [jake stringByAppendingString:@" clean"] };
     XCTAssertEqualObjects(build.inferredSettings, expected);
+    // Run: a page of the project's, in a browser
+    [self write:@"<html></html>" to:@"index.html"];
+    NSMutableDictionary *withPage = [expected mutableCopy];
+    withPage[@"debugger"] = @"objj";
+    withPage[@"run"] = @{ @"program": @"index.html" };
+    XCTAssertEqualObjects(build.inferredSettings, withPage);
+    [self write:@"<html></html>" to:@"index-debug.html"];
+    XCTAssertEqualObjects(build.inferredSettings[@"run"], @{ @"program": @"index-debug.html" }, @"the one that loads its sources as they are");
     NSString *all = [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"];
     XCTAssertEqualObjects(build.testCommand, all);
     XCTAssertTrue([build.testRunners.firstObject isKindOfClass:[OJUTestRunner class]]);
+}
+
+- (void)testItsDebuggerIsTheBrowsers {
+    XCTAssertEqualObjects([[[OJUExtension alloc] init] debuggerClasses], @[ [OJUBrowserDebugger class] ]);
+    XCTAssertEqualObjects([OJUBrowserDebugger name], @"objj");
+    XCTAssertTrue([OJUBrowserDebugger isAdapterCommand:@[ @"/x/ObjectiveJ.bundle/objj-dap" ]]);
+    XCTAssertTrue([OJUBrowserDebugger isAdapterCommand:@[ @"C:/x/ObjectiveJ.bundle/objj-dap.exe" ]]);
+    XCTAssertFalse([OJUBrowserDebugger isAdapterCommand:@[ @"/usr/bin/lldb-dap" ]]);
+    // a page is run as it is: no executable of that name is looked for
+    [self write:@"<html></html>" to:@"index-debug.html"];
+    NSString *page = [self.folder stringByAppendingPathComponent:@"index-debug.html"];
+    XCTAssertEqualObjects([OJUBrowserDebugger programAtPath:page], page);
+    XCTAssertNil([OJUBrowserDebugger programAtPath:[self.folder stringByAppendingPathComponent:@"index.html"]]);
+    XCTAssertNil([OJUBrowserDebugger programAtPath:self.folder]);
+    NSDictionary *launch = [OJUBrowserDebugger launchArgumentsForProgram:page arguments:@[] directory:self.folder environment:@{}];
+    XCTAssertEqualObjects(launch, (@{ @"program": page, @"cwd": self.folder }));
 }
 
 - (void)testABuildsLinesAreIssues {

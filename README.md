@@ -22,12 +22,15 @@ responsible for.
 - **objj-lsp** (`Source/objj-lsp`), the Objective-J language server, on
   [LSPServerKit](https://github.com/ashalkhakov/LSPServerKit): completion,
   definitions, references, hover, rename, symbols and diagnostics.
+- **objj-dap** (`Source/objj-dap`), the debug adapter: serves a project's
+  folder and debugs its page in Chrome, Chromium, Edge or Brave over the
+  Chrome DevTools Protocol, breakpoints and stacks in the `.j` sources.
 - **UDCodeExtension**, UDCode's Objective-J extension
   ([docs/UDCODE.md](docs/UDCODE.md)): `.j` files and Jakefiles coloured and
   outlined, with objj-lsp as their language server; a Cappuccino project
   built with its toolchain, its errors in
-  Issues, its OJUnit tests in the Test navigator; new projects from the
-  toolchain's templates, and new classes.
+  Issues, its OJUnit tests in the Test navigator; Run and Debug in a
+  browser; new projects from the toolchain's templates, and new classes.
 
 ## Building
 

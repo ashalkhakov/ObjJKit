@@ -60,6 +60,9 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// The toolchain its settings name (.udcode/settings.json's
 /// "cappuccino": { "toolchain": … }); nil: they name none.
 @property (nonatomic, readonly, copy, nullable) NSString *toolchainName;
+/// The browser its settings name for debugging ("cappuccino":
+/// { "browser": its program's path }); nil: they name none.
+@property (nonatomic, readonly, copy, nullable) NSString *browserPath;
 
 /// The file an @import names, from @a file (nil: from the folder): a local
 /// one ("File.j") beside the importing file, a framework's

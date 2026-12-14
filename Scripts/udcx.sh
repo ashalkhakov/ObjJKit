@@ -12,7 +12,7 @@
 #
 # extension/ holds package.json (its version <version>), ObjectiveJ.bundle
 # with what it starts and links inside it (objj-lsp, the language server,
-# beside its binary; ObjJKit's library and LSPServerKit there too on
+# and objj-dap, the debug adapter, beside its binary; ObjJKit's library and LSPServerKit there too on
 # GNUstep, on a Mac in its Contents/Frameworks), and the licences:
 # ObjJKit's (MIT) and those of what is compiled into it, the tree-sitter
 # runtime and the Objective-J grammar (both MIT). What UDCode has itself (GNUstep, UDCodeKit) and the
@@ -44,12 +44,16 @@ mkdir -p "$ext/Licenses"
 if [ "$platform" = darwin ]; then
   # Xcode put what it carries in Contents/Frameworks (its Embed Frameworks phase)
   ditto "$bundle" "$ext/ObjectiveJ.bundle"
-  [ -x "$ext/ObjectiveJ.bundle/Contents/MacOS/objj-lsp" ] || { echo "udcx: no objj-lsp in $bundle" >&2; exit 1; }
+  for tool in objj-lsp objj-dap; do
+    [ -x "$ext/ObjectiveJ.bundle/Contents/MacOS/$tool" ] || { echo "udcx: no $tool in $bundle" >&2; exit 1; }
+  done
   if [ -n "${CODESIGN_IDENTITY:-}" ]; then
     for framework in "$ext/ObjectiveJ.bundle/Contents/Frameworks/"*.framework; do
       codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$framework"
     done
-    codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$ext/ObjectiveJ.bundle/Contents/MacOS/objj-lsp"
+    for tool in objj-lsp objj-dap; do
+      codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$ext/ObjectiveJ.bundle/Contents/MacOS/$tool"
+    done
     codesign --force --timestamp --options runtime --sign "$CODESIGN_IDENTITY" "$ext/ObjectiveJ.bundle"
   fi
 else
@@ -70,9 +74,9 @@ else
   if [ "$platform" = win32-x64 ]; then
     binaries=$(ls "$inside"/*.dll "$inside"/*.exe 2>/dev/null)
   else
-    binaries="$inside/ObjectiveJ $(ls "$inside"/objj-lsp 2>/dev/null)"
+    binaries="$inside/ObjectiveJ $(ls "$inside"/objj-lsp "$inside"/objj-dap 2>/dev/null)"
   fi
-  for tool in objj-lsp; do
+  for tool in objj-lsp objj-dap; do
     [ -e "$inside/$tool" ] || [ -e "$inside/$tool.exe" ] || { echo "udcx: no $tool in $bundle" >&2; exit 1; }
   done
   count=0
@@ -101,12 +105,12 @@ else
   done
   [ "$count" -gt 0 ] || { echo "udcx: the bundle links none of the tree's libraries (ObjJKit)" >&2; exit 1; }
 
-  # On Linux each carried library, and the tool, finds the others beside it,
+  # On Linux each carried library, and each tool, finds the others beside it,
   # as the bundle's binary does: a runpath is only its own file's. patchelf
   # sets it.
   if [ "$platform" != win32-x64 ]; then
     command -v patchelf >/dev/null || { echo "udcx: patchelf is needed (apt install patchelf)" >&2; exit 1; }
-    for file in "$inside"/lib*.so* "$inside"/objj-lsp; do
+    for file in "$inside"/lib*.so* "$inside"/objj-lsp "$inside"/objj-dap; do
       [ -e "$file" ] && patchelf --set-rpath '$ORIGIN' "$file"
     done
   fi

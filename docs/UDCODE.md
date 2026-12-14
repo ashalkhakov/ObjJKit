@@ -68,6 +68,38 @@ packages' commands.
 The project's own settings (`"build"`, `"clean"`, `"test"`) replace any of
 these, as in every UDCode project.
 
+## Running and debugging
+
+A project with a page (`index-debug.html`, else `index.html`) runs in a
+browser. Its inferred settings name the page as what Run starts
+(`"run": { "program": "index-debug.html" }`) and `objj` as its debugger:
+`objj-dap`, in the bundle, the extension's debug adapter
+(`OJUBrowserDebugger`). A launch serves the project's folder on a free
+port of this machine (`node` runs the server: Cappuccino's tools have
+none) and opens the page.
+
+- **Run** (without debugging) opens the page in your own browser. The
+  folder is served until the run is stopped.
+- **Debug** starts Chrome, Chromium, Edge or Brave (the first found, or
+  the one the project's `.udcode/settings.json` names,
+  `"cappuccino": { "browser": "<its program's path>" }`) with a profile of
+  its own and debugs the page over the Chrome DevTools Protocol. Stopping
+  the session, or closing the browser, ends both.
+
+| | |
+|---|---|
+| Breakpoints | in `.j` files, by line, with a condition (JavaScript). The page compiles each file as it loads it and gives the script a source map (index-debug.html's `SourceMap` compiler flag); a file's breakpoints are set before its script first runs. A line with no code takes the next that has |
+| Stack | each frame at its `.j` line, a method named by its message (`[AppController applicationDidFinishLaunching:]`). Frames of the frameworks and the runtime are shown dimmed, their source the compiled JavaScript |
+| Stepping | by source line, through the project's own code: steps do not go into the frameworks or the runtime |
+| Variables | the scopes of the frame (`self`, `_cmd`, parameters, locals), an object's instance variables as its properties |
+| Evaluate, hover | JavaScript, in the frame. A name that is no variable there is tried as an instance variable of `self` |
+| Exceptions | stop on all, or on uncaught ones |
+| Console | `console.log` and `CPLog` output, and uncaught exceptions, in the debug console |
+
+UDCode runs a page through `+[UDDebugger programAtPath:]`, which the
+extension's debugger answers with the page itself; a UDCode before that
+method looks for a program of that name the build made.
+
 ## New projects and classes
 
 The Editor menu has the extension's commands:

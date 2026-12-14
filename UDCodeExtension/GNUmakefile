@@ -19,6 +19,7 @@ ObjectiveJ_NEEDS_GUI = yes
 ObjectiveJ_STANDARD_INSTALL = no
 
 ObjectiveJ_OBJC_FILES = \
+	OJUBrowserDebugger.m \
 	OJUBuildSystem.m \
 	OJUCommands.m \
 	OJUExtension.m \
@@ -51,8 +52,9 @@ ADDITIONAL_OBJCFLAGS += -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 \
 
 include $(GNUSTEP_MAKEFILES)/bundle.make
 
-# The language server it starts, beside its binary, where
-# -pathForAuxiliaryExecutable: finds it.
-OJU_TOOLS = ../Source/objj-lsp/$(GNUSTEP_OBJ_DIR_NAME)/objj-lsp$(EXEEXT)
+# The language server and the debug adapter it starts, beside its binary,
+# where -pathForAuxiliaryExecutable: finds them.
+OJU_TOOLS = ../Source/objj-lsp/$(GNUSTEP_OBJ_DIR_NAME)/objj-lsp$(EXEEXT) \
+	../Source/objj-dap/$(GNUSTEP_OBJ_DIR_NAME)/objj-dap$(EXEEXT)
 after-all::
 	@for t in $(OJU_TOOLS); do [ -f $$t ] && cp $$t $(GNUSTEP_BUILD_DIR)/$(BUNDLE_NAME)$(BUNDLE_EXTENSION)/ || true; done

@@ -163,6 +163,12 @@
     return [name isKindOfClass:[NSString class]] && [name length] ? name : nil;
 }
 
+- (NSString *)browserPath {
+    id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
+    id path = [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino[@"browser"] : nil;
+    return [path isKindOfClass:[NSString class]] && [path length] ? path : nil;
+}
+
 - (NSString *)pathOfImport:(NSString *)name framework:(BOOL)framework fromFile:(NSString *)file {
     NSArray<NSString *> *folders = framework ? self.frameworkFolders
         : @[ file ? file.stringByDeletingLastPathComponent : _folder ];

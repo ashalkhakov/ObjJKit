@@ -24,7 +24,12 @@ ObjJKitTests_OBJC_FILES = \
 	OJTemplateTests.m \
 	OJToolOutputTests.m \
 	OJToolchainTests.m \
+	OJDebugAdapterTests.m \
 	OJLanguageServerTests.m \
+	../Source/objj-dap/OJBrowser.m \
+	../Source/objj-dap/OJDebugAdapter.m \
+	../Source/objj-dap/OJSourceMap.m \
+	../Source/objj-dap/OJWebSocket.m \
 	../Source/objj-lsp/OJCompletion.m \
 	../Source/objj-lsp/OJLanguageServer.m \
 	../Source/objj-lsp/OJNavigation.m \
@@ -36,7 +41,7 @@ ObjJKitTests_RESOURCE_FILES = \
 	Fixtures \
 	../UDCodeExtension/Resources/highlights-objj.scm \
 	../UDCodeExtension/Resources/outline-objj.scm
-ObjJKitTests_INCLUDE_DIRS = -I../Source/ObjJKit/include -I. -I../Source/objj-lsp
+ObjJKitTests_INCLUDE_DIRS = -I../Source/ObjJKit/include -I. -I../Source/objj-lsp -I../Source/objj-dap
 ObjJKitTests_LIB_DIRS = -L../obj
 ObjJKitTests_OBJC_LIBS += -lObjJKit -lLSPServerKit -lXCTest
 

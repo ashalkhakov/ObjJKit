@@ -58,24 +58,31 @@
     XCTAssertNil([[UDTreeSitterOutline alloc] initWithLanguageFunc:language query:@"(no_such_node) @symbol.class"]);
 }
 
-- (void)testItsLanguageServerIsInTheBundle {
-    // the built extension: beside the tests' bundle (Xcode), or above its folder (gnustep-make)
+/// The built extension: beside the tests' bundle (Xcode), or above its folder (gnustep-make).
+- (NSBundle *)builtExtension {
     NSString *tests = [NSBundle bundleForClass:[self class]].bundlePath.stringByDeletingLastPathComponent;
     NSBundle *bundle = nil;
     for (NSString *folder in @[ tests, tests.stringByDeletingLastPathComponent ]) {
         bundle = bundle ?: [NSBundle bundleWithPath:[folder stringByAppendingPathComponent:@"ObjectiveJ.bundle"]];
     }
+    return bundle;
+}
+
+- (void)testItsToolsAreInTheBundle {
+    NSBundle *bundle = [self builtExtension];
     XCTAssertNotNil(bundle);
     OJUExtension *extension = [[OJUExtension alloc] init];
     [extension extensionDidLoad:bundle];
     NSArray<NSString *> *command = [extension languageServerCommandForIdentifier:OJUObjectiveJMode];
     XCTAssertEqual(command.count, 1u);
     XCTAssertEqualObjects(command.firstObject.lastPathComponent.stringByDeletingPathExtension, @"objj-lsp");
-    // (GNUstep on Windows names it without its .exe, which NSTask adds)
-    NSFileManager *files = [NSFileManager defaultManager];
-    XCTAssertTrue([files fileExistsAtPath:command.firstObject]
-                  || [files fileExistsAtPath:[command.firstObject stringByAppendingPathExtension:@"exe"]], @"%@", command);
     XCTAssertNil([extension languageServerCommandForIdentifier:@"javascript"]);
+    // (GNUstep on Windows names a tool without its .exe, which NSTask adds)
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *adapter = [bundle pathForAuxiliaryExecutable:@"objj-dap"];
+    for (NSString *tool in @[ command.firstObject ?: @"", adapter ?: @"" ]) {
+        XCTAssertTrue([files fileExistsAtPath:tool] || [files fileExistsAtPath:[tool stringByAppendingPathExtension:@"exe"]], @"%@", tool);
+    }
 }
 
 @end

@@ -4,6 +4,7 @@
 //
 
 #import "OJUExtension.h"
+#import "OJUBrowserDebugger.h"
 #import "OJUBuildSystem.h"
 #import "OJUCommands.h"
 #import <ObjJKit/ObjJKit.h>
@@ -24,6 +25,10 @@ NSString *const OJUObjectiveJMode = @"objj";
 
 - (NSArray<Class> *)buildSystemClasses {
     return @[ [OJUBuildSystem class] ];
+}
+
+- (NSArray<Class> *)debuggerClasses {
+    return @[ [OJUBrowserDebugger class] ];
 }
 
 - (NSArray<NSString *> *)languageServerCommandForIdentifier:(NSString *)identifier {

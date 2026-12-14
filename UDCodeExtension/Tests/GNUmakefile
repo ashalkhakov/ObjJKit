@@ -20,6 +20,7 @@ ObjectiveJTests_OBJC_FILES = \
 	OJUCommandsTests.m \
 	OJUProjectTests.m \
 	OJUTests.m \
+	../OJUBrowserDebugger.m \
 	../OJUBuildSystem.m \
 	../OJUCommands.m \
 	../OJUExtension.m \

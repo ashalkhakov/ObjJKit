@@ -79,13 +79,14 @@ include $(GNUSTEP_MAKEFILES)/library.make
 # not installed; Scripts/udcx.sh packages it.
 OJ_UDCODE = $(if $(wildcard $(GNUSTEP_LOCAL_HEADERS)/UDCodeKit/UDExtension.h $(GNUSTEP_SYSTEM_HEADERS)/UDCodeKit/UDExtension.h),UDCodeExtension)
 
-# The tools (Source/objj-lsp), on LSPServerKit (.github/pins.env's
+# The tools (Source/objj-lsp, Source/objj-dap), on LSPServerKit (.github/pins.env's
 # LSPSERVERKIT_VERSION), where it is installed: built before the extension,
 # which carries them.
 OJ_TOOLS = $(if $(wildcard $(GNUSTEP_LOCAL_HEADERS)/LSPServerKit/LSPServerKit.h $(GNUSTEP_SYSTEM_HEADERS)/LSPServerKit/LSPServerKit.h),Source/objj-lsp)
 
 after-all::
 	$(if $(OJ_TOOLS),$(MAKE) -C Source/objj-lsp)
+	$(if $(OJ_TOOLS),$(MAKE) -C Source/objj-dap)
 	$(if $(OJ_UDCODE),$(MAKE) -C UDCodeExtension)
 
 # make check: the tests (Tests/), an XCTest bundle, against the library as
@@ -97,5 +98,6 @@ check::
 after-clean::
 	$(MAKE) -C Tests clean
 	$(if $(OJ_TOOLS),$(MAKE) -C Source/objj-lsp clean)
+	$(if $(OJ_TOOLS),$(MAKE) -C Source/objj-dap clean)
 	$(if $(OJ_UDCODE),$(MAKE) -C UDCodeExtension clean)
 	$(if $(OJ_UDCODE),$(MAKE) -C UDCodeExtension/Tests clean)

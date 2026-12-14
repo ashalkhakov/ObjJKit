@@ -226,18 +226,37 @@ There are four parts:
 - **Decides:** which file a script's URL is, and back (the served URL and
   the folder); which of the browser's pauses are the user's (a breakpoint,
   a step, an exception) and which are passed over.
-- **Does:** answers DAP requests (launch, breakpoints, continue and step,
+- **Does:** on launch starts what serves the folder (the toolchain's
+  command) and opens the page: in a browser it debugs, or (noDebug) in
+  the user's own. Answers DAP requests (breakpoints, continue and step,
   stack, scopes, variables, evaluate, disconnect) by asking the browser,
-  and turns the browser's events into DAP's.
-- **Collaborates with:** LSPServerKit's `UDDAPConnection`, `OJBrowser`.
+  and turns the browser's events into DAP's. Sets a file's breakpoints in
+  its script before the script runs, and makes a step one of a source
+  line.
+- **Collaborates with:** LSPServerKit's `UDDAPConnection`, `OJBrowser`,
+  `OJSourceMap`, `OJProject` and its `OJToolchain` (what serves the folder).
 
 ### OJBrowser — interfacer
 
 - **Knows:** which browsers that speak the Chrome DevTools Protocol are on
   this machine (Chrome, Chromium, Edge) and where.
-- **Does:** starts one on a page with a profile of its own and remote
-  debugging on, connects to the page, sends commands and delivers events,
-  and ends the browser with the session.
+- **Does:** starts one on an empty page with a profile of its own and
+  remote debugging on, connects to the page, sends commands and delivers
+  events, and ends the browser with the session. Gives the command that
+  opens a URL in the user's own browser.
+- **Collaborates with:** `OJWebSocket`.
+
+### OJWebSocket — interfacer
+
+- **Does:** connects to a WebSocket of this machine (the browser's
+  DevTools endpoint), sends text messages and reads them.
+
+### OJSourceMap — information holder
+
+- **Knows:** a script's source map: its sources, and which place of the
+  compiled JavaScript each place of a source is.
+- **Decides:** where in the script a source's line starts (its next line
+  that has any place), and which source's place a place of the script is.
 
 ## Cards: Objective-J, the UDCode extension
 
@@ -269,9 +288,10 @@ from any); each says whether it can be chosen there.
 
 ### OJUBrowserDebugger — interfacer (UDDebugger)
 
-- **Does:** names `objj-dap` as its adapter and gives its launch arguments:
-  the project's folder, the toolchain's serve command and the page to open.
-  Run Without Debugging is the same launch, without breakpoints.
+- **Does:** names `objj-dap`, in the bundle, as its adapter and gives its
+  launch arguments: the page and the folder it is run in. Says that a page
+  is run as it is (`+programAtPath:`). Run Without Debugging is the same
+  launch, with noDebug.
 
 ### OJUCommands — controller
 

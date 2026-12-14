@@ -4,6 +4,7 @@
 //
 
 #import "OJUBuildSystem.h"
+#import "OJUBrowserDebugger.h"
 #import "OJUTestRunner.h"
 #import <ObjJKit/ObjJKit.h>
 
@@ -37,6 +38,12 @@
     NSArray<NSString *> *clean = [toolchain cleanCommandForProject:project];
     if (build) settings[@"build"] = OJShellCommandLine(build);
     if (clean) settings[@"clean"] = OJShellCommandLine(clean);
+    // Run: the page that loads its sources as they are, in a browser
+    NSString *page = project.debugPage;
+    if (page && [toolchain serveCommandForProject:project port:1]) {
+        settings[@"run"] = @{ @"program": page };
+        settings[@"debugger"] = OJUBrowserDebuggerName;
+    }
     return settings;
 }
 
