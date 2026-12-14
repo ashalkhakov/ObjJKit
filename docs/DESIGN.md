@@ -104,7 +104,8 @@ There are four parts:
 - **Decides:** whether it is installed; whether it builds a given project
   (the project is of its kind and its tools for it are there); which
   toolchain a project uses (`+toolchainForProject:`: the settings', else
-  the first that builds it).
+  the first that builds it, else the first that serves it: a project
+  with no Jakefile is compiled by its page and only run).
 - **Does:** gives the command line for each thing done to a project: build
   (debug or release), clean, run its tests (all, some files, one test),
   serve it on a port, make a project from a template. Lists its project

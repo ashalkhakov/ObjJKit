@@ -156,7 +156,7 @@
     NSString *page = program.length && [program hasPrefix:[folder stringByAppendingString:@"/"]] ? [program substringFromIndex:folder.length + 1]
                    : program.length && !program.isAbsolutePath ? program : project.debugPage;
     NSString *problem = !project ? [NSString stringWithFormat:@"%@ is no Cappuccino project.", folder ?: @"(no folder)"]
-                      : !toolchain ? @"No Cappuccino toolchain that builds this project is installed."
+                      : !toolchain ? @"No Cappuccino toolchain that builds or serves this project is installed."
                       : !serve ? [NSString stringWithFormat:@"%@ has nothing that serves a project's folder.", [[toolchain class] displayName]]
                       : !page ? @"The project has no page to open (index-debug.html, index.html)." : nil;
     if (problem) {
@@ -215,7 +215,7 @@
         return;
     }
     _browser = [[OJBrowser alloc] initWithPath:path queue:_queue];
-    _browser.headless = _headless;
+    _browser.headless = _headless || [arguments[@"headless"] boolValue];
     NSError *error = nil;
     if (![_browser start:&error]) {
         [self end];
@@ -230,12 +230,29 @@
     [_browser send:@"Debugger.enable" params:nil completion:nil];
     // steps go through the application's own code: not the runtime's, not a framework's
     [_browser send:@"Debugger.setBlackboxPatterns" params:@{ @"patterns": @[ @"/Frameworks/", @"Objective-J\\.js" ] } completion:nil];
+    // the page's compiler flags, whichever it sets, with what debugging needs:
+    // each file's source map, and its methods' functions named
+    [_browser send:@"Page.addScriptToEvaluateOnNewDocument" params:@{ @"source": [OJDebugAdapter flagsScript] } completion:nil];
     // each script waits for its breakpoints before it runs
     [_browser send:@"Debugger.setInstrumentationBreakpoint" params:@{ @"instrumentation": @"beforeScriptWithSourceMapExecution" }
         completion:^(NSDictionary *result, NSString *said) {
             [request respondWithBody:nil];
             [weak.connection sendEvent:@"initialized" body:nil];
         }];
+}
+
++ (NSString *)flagsScript {
+    return @"(function () {"
+           @"  var flags;"
+           @"  Object.defineProperty(window, 'OBJJ_COMPILER_FLAGS', { configurable: true, enumerable: true,"
+           @"    get: function () { return flags; },"
+           @"    set: function (given) {"
+           @"      flags = given;"
+           @"      if (!Array.isArray(given)) return;"
+           @"      flags = given.slice();"
+           @"      ['SourceMap', 'IncludeDebugSymbols'].forEach(function (flag) { if (flags.indexOf(flag) < 0) flags.push(flag); });"
+           @"    } });"
+           @"})();";
 }
 
 - (void)configurationDone:(UDDAPRequest *)request {
@@ -590,7 +607,7 @@
     }
     [_browser send:@"Runtime.getProperties" params:@{ @"objectId": _handles[(NSUInteger)reference - 1], @"ownProperties": @YES }
         completion:^(NSDictionary *result, NSString *said) {
-            NSMutableArray<NSDictionary *> *variables = [NSMutableArray array];
+            NSMutableArray<NSMutableDictionary *> *variables = [NSMutableArray array];
             for (NSDictionary *property in result[@"result"]) {
                 NSDictionary *value = property[@"value"];
                 if (![value isKindOfClass:[NSDictionary class]] || ![property[@"name"] isKindOfClass:[NSString class]]) continue;
@@ -598,8 +615,35 @@
                 variable[@"name"] = property[@"name"];
                 [variables addObject:variable];
             }
-            [request respondWithBody:@{ @"variables": variables }];
+            // an Objective-J object is shown as its class, which its isa names:
+            // a compressed runtime's constructors all have one name
+            [self->_browser send:@"Runtime.callFunctionOn"
+                          params:@{ @"objectId": self->_handles[(NSUInteger)reference - 1], @"returnByValue": @YES, @"silent": @YES,
+                                    @"functionDeclaration": [OJDebugAdapter classNamesFunction] }
+                      completion:^(NSDictionary *named, NSString *failed) {
+                          NSDictionary *names = [named valueForKeyPath:@"result.value"];
+                          if ([names isKindOfClass:[NSDictionary class]]) {
+                              for (NSMutableDictionary *variable in variables) {
+                                  NSString *name = names[variable[@"name"]];
+                                  if ([name isKindOfClass:[NSString class]] && name.length) variable[@"value"] = name;
+                              }
+                          }
+                          [request respondWithBody:@{ @"variables": variables }];
+                      }];
         }];
+}
+
++ (NSString *)classNamesFunction {
+    return @"function () {"
+           @"  var names = {}, keys = Object.getOwnPropertyNames(this);"
+           @"  for (var i = 0; i < keys.length; i++) {"
+           @"    try {"
+           @"      var value = this[keys[i]];"
+           @"      if (value && typeof value === 'object' && value.isa && typeof value.isa.name === 'string') names[keys[i]] = value.isa.name;"
+           @"    } catch (e) {}"
+           @"  }"
+           @"  return names;"
+           @"}";
 }
 
 - (void)evaluate:(UDDAPRequest *)request {

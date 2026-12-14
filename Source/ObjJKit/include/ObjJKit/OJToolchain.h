@@ -19,7 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// The toolchains, in the order they are tried.
 + (NSArray<Class> *)classes;
 /// The one @a project uses: the one its settings name, else the first
-/// that builds it; nil: none.
+/// that builds it, else (a project with nothing to build: no Jakefile, its
+/// page compiles its files) the first that serves it; nil: none.
 + (nullable OJToolchain *)toolchainForProject:(OJProject *)project;
 /// The same, its tools looked for in @a folders and no others.
 + (nullable OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders;

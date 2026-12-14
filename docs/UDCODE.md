@@ -76,7 +76,8 @@ browser. Its inferred settings name the page as what Run starts
 `objj-dap`, in the bundle, the extension's debug adapter
 (`OJUBrowserDebugger`). A launch serves the project's folder on a free
 port of this machine (`node` runs the server: Cappuccino's tools have
-none) and opens the page.
+none) and opens the page. A project with no Jakefile (its page compiles
+its files, nothing is built) is run and debugged the same.
 
 - **Run** (without debugging) opens the page in your own browser. The
   folder is served until the run is stopped.
@@ -88,7 +89,7 @@ none) and opens the page.
 
 | | |
 |---|---|
-| Breakpoints | in `.j` files, by line, with a condition (JavaScript). The page compiles each file as it loads it and gives the script a source map (index-debug.html's `SourceMap` compiler flag); a file's breakpoints are set before its script first runs. A line with no code takes the next that has |
+| Breakpoints | in `.j` files, by line, with a condition (JavaScript). The page compiles each file as it loads it and gives the script a source map: the adapter adds `SourceMap` and `IncludeDebugSymbols` to the compiler flags the page sets (`OBJJ_COMPILER_FLAGS`), so a page that asks for neither is debugged too; a file's breakpoints are set before its script first runs. A line with no code takes the next that has |
 | Stack | each frame at its `.j` line, a method named by its message (`[AppController applicationDidFinishLaunching:]`). Frames of the frameworks and the runtime are shown dimmed, their source the compiled JavaScript |
 | Stepping | by source line, through the project's own code: steps do not go into the frameworks or the runtime |
 | Variables | the scopes of the frame (`self`, `_cmd`, parameters, locals), an object's instance variables as its properties |

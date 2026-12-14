@@ -55,7 +55,10 @@
     [[NSFileManager defaultManager] removeItemAtPath:[self.folder stringByAppendingPathComponent:@"Jakefile"] error:NULL];
     OJProject *jakeless = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
     XCTAssertNotNil(jakeless);
-    XCTAssertNil([OJToolchain toolchainForProject:jakeless toolFolders:@[ self.tools ]]);
+    OJToolchain *serving = [OJToolchain toolchainForProject:jakeless toolFolders:@[ self.tools ]];
+    XCTAssertTrue([serving isKindOfClass:[OJNodeToolchain class]], @"nothing to build: its page compiles it, and it is served");
+    XCTAssertNil([serving buildCommandForProject:jakeless]);
+    XCTAssertNotNil([serving serveCommandForProject:jakeless port:8000]);
 }
 
 - (void)testAProjectsOwnToolsComeFirst {

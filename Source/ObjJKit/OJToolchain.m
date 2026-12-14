@@ -63,14 +63,17 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
 
 + (OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders {
     NSString *named = project.toolchainName;
+    OJToolchain *serving = nil;
     for (Class kind in [self classes]) {
         if (named && ![[kind name] isEqualToString:named]) continue;
         OJToolchain *toolchain = [[kind alloc] initWithToolFolders:folders];
         // the one the settings name is the project's, installed or not:
         // what it cannot do says so
         if (named || [toolchain buildsProject:project]) return toolchain;
+        if (!serving && [toolchain serveCommandForProject:project port:1]) serving = toolchain;
     }
-    return nil;
+    // a project nothing builds (no Jakefile: its page compiles its files) is run still
+    return serving;
 }
 
 + (OJToolchain *)installedToolchain {
