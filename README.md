@@ -9,6 +9,37 @@ ObjJKit runs the project's own Cappuccino toolchain and reimplements none of
 its tools. [docs/DESIGN.md](docs/DESIGN.md) has the objects and what each is
 responsible for.
 
+## What is here
+
+- **ObjJKit**, the library: Objective-J parsed with
+  [tree-sitter-objj](https://github.com/enquora-net/tree-sitter-objj)
+  (`OJParser`, `OJSyntaxTree`, `OJQuery`).
+- **UDCodeExtension**, UDCode's Objective-J extension
+  ([docs/UDCODE.md](docs/UDCODE.md)): `.j` files and Jakefiles coloured and
+  outlined.
+
+## Building
+
+On GNUstep (Linux, Windows), with clang and libobjc2:
+
+    . /usr/share/GNUstep/Makefiles/GNUstep.sh
+    make
+    make check
+
+On macOS:
+
+    python3 .tools/genxcodeproj.py
+    make -f Makefile.apple
+    make -f Makefile.apple check
+
+The extension is built where UDCode's SDK is: installed on GNUstep, in
+`.deps` on macOS. `.github/pins.env` names the versions, and
+gnustep-release-actions' `scripts/deps.sh` fetches them.
+`Scripts/udcx.sh <version> <directory>` packages the extension as a `.udcx`
+for UDCode's Extensions view.
+
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The tree-sitter runtime and the Objective-J
+grammar compiled into the library (`ThirdParty/`) are MIT too, each under
+its own licence file.

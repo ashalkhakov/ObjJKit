@@ -119,9 +119,9 @@ There are four parts:
 
 ### OJParser — interfacer
 
-- **Does:** parses Objective-J text with tree-sitter-objj into a tree, and
-  again after an edit, incrementally; runs the grammar's queries; says
-  where the syntax errors are.
+- **Does:** parses Objective-J text with tree-sitter-objj into a tree
+  (`OJSyntaxTree`), which runs a query (`OJQuery`) over itself and says
+  where its syntax errors are.
 - **Collaborates with:** `OJSourceFile`.
 
 ### OJSourceFile — information holder
