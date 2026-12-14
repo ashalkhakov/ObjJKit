@@ -23,6 +23,20 @@
     XCTAssertEqualObjects(tree.errorRanges, @[]);
 }
 
+- (void)testWhatThePatchesAddParses {
+    NSString *text = @"@implementation Model : CPObject\n"
+                     @"- makeModel { return self; }\n"
+                     @"+ contextWithModel:model { return model; }\n"
+                     @"- (BOOL)save:(@ref)anError { return YES; }\n"
+                     @"- (id)summary { return @{ @\"count\": counts[name], keys[0]: 1 }; }\n"
+                     @"@end\n";
+    XCTAssertEqualObjects([self.parser treeOfText:text].errorRanges, @[]);
+    OJSourceFile *file = [[OJSourceFile alloc] initWithText:text path:nil];
+    XCTAssertEqualObjects([file.declarations.firstObject.members valueForKey:@"name"],
+                          (@[ @"makeModel", @"contextWithModel:", @"save:", @"summary" ]));
+    XCTAssertTrue(file.declarations.firstObject.members[1].classMethod);
+}
+
 - (void)testAnErrorHasItsRange {
     NSString *text = @"var a = 1;\n@implementation Broken : CPObject\n- (void)run { var b = ; }\n@end\n";
     OJSyntaxTree *tree = [self.parser treeOfText:text];

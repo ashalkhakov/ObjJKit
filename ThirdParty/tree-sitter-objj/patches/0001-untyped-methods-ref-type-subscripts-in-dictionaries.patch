@@ -1,0 +1,46 @@
+diff --git a/grammar.js b/grammar.js
+index 1d401eb..9062785 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -377,6 +377,7 @@ module.exports = grammar(JAVASCRIPT, {
+       $.ternary_expression, // NO ? 0 : 1
+       $.call_expression, // computeValue()
+       $.member_expression, // obj.property
++      $.subscript_expression, // list[0]
+       $.objj_message_expression, // [CPColor blackColor]
+       $.function_expression, // Keep for values - functions ARE used here
+       $.arrow_function, // Keep for values
+@@ -396,6 +397,7 @@ module.exports = grammar(JAVASCRIPT, {
+       $.ternary_expression, // NO ? 0 : 1
+       $.call_expression, // computeValue()
+       $.member_expression, // obj.property
++      $.subscript_expression, // list[0]
+       $.objj_message_expression, // [CPColor blackColor]
+       $.function_expression, // function() { return val; }
+       $.arrow_function, // () => val
+@@ -425,7 +427,7 @@ module.exports = grammar(JAVASCRIPT, {
+     // Protocol/interface method declaration: signature + semicolon
+     objj_method_declaration: $ => seq(
+       field('method_type', choice('+', '-')),
+-      field('return_type', $.objj_method_type),
++      optional(field('return_type', $.objj_method_type)),
+       choice(
+         field('method_name', $.objj_selector_identifier),
+         repeat1($.objj_method_parameter_part)
+@@ -436,7 +438,7 @@ module.exports = grammar(JAVASCRIPT, {
+     // Implementation method definition: signature + body
+     objj_method_definition: $ => seq(
+       field('method_type', choice('-', '+')),
+-      field('return_type', $.objj_method_type),
++      optional(field('return_type', $.objj_method_type)),
+       choice(
+         seq(
+           field('method_name', $.objj_selector_identifier),
+@@ -466,6 +468,7 @@ module.exports = grammar(JAVASCRIPT, {
+       field('type', choice(
+         '@action',
+         'void',
++        '@ref',
+         $.objj_type
+       )),
+       ')'

@@ -1,7 +1,8 @@
 #!/bin/bash
 # The Objective-J grammar's parser (ThirdParty/tree-sitter-objj/src), made
-# from its source as ThirdParty/tree-sitter-objj/UPSTREAM pins it: the
-# grammar's repository commits no parser.
+# from its source as ThirdParty/tree-sitter-objj/UPSTREAM pins it, with
+# ThirdParty/tree-sitter-objj/patches applied: the grammar's repository
+# commits no parser.
 #
 #   Scripts/update-grammar.sh
 #
@@ -26,6 +27,13 @@ fetch() {  # <repository> <commit> <directory>
 fetch "$GRAMMAR_REPOSITORY" "$GRAMMAR_COMMIT" "$work/grammar"
 # The JavaScript grammar it extends, where its grammar.js requires it.
 fetch "$JAVASCRIPT_REPOSITORY" "$JAVASCRIPT_COMMIT" "$work/grammar/node_modules/tree-sitter-javascript"
+
+# What the grammar does not read yet (patches/, in order).
+for patch in "$dest"/patches/*.patch; do
+  [ -e "$patch" ] || continue
+  git -C "$work/grammar" apply "$patch"
+  echo "update-grammar: applied $(basename "$patch")"
+done
 
 (cd "$work/grammar" && tree-sitter generate --abi "$ABI")
 rm -rf "$dest/src"

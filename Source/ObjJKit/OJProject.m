@@ -91,18 +91,23 @@
     return folders;
 }
 
-- (NSArray<NSString *> *)sourceFiles {
-    NSSet<NSString *> *others = [NSSet setWithArray:@[ @"Frameworks", @"Build", @"node_modules" ]];
-    NSMutableArray<NSString *> *files = [NSMutableArray array];
-    NSDirectoryEnumerator *walk = [[NSFileManager defaultManager] enumeratorAtPath:_folder];
-    for (NSString *name in walk) {
-        NSString *last = name.lastPathComponent;
-        if ([last hasPrefix:@"."] || [others containsObject:last]) {
-            [walk skipDescendants];
-            continue;
-        }
-        if ([last.pathExtension isEqualToString:@"j"]) [files addObject:[_folder stringByAppendingPathComponent:name]];
+/// The Objective-J files in @a folder and the folders in it, but those of
+/// @a others' names and the hidden.
+- (void)addSourcesIn:(NSString *)folder butIn:(NSSet<NSString *> *)others to:(NSMutableArray<NSString *> *)files {
+    NSFileManager *manager = [NSFileManager defaultManager];
+    for (NSString *name in [manager contentsOfDirectoryAtPath:folder error:NULL]) {
+        if ([name hasPrefix:@"."] || [others containsObject:name]) continue;
+        NSString *path = [folder stringByAppendingPathComponent:name];
+        BOOL directory = NO;
+        if (![manager fileExistsAtPath:path isDirectory:&directory]) continue;
+        if (directory) [self addSourcesIn:path butIn:others to:files];
+        else if ([name.pathExtension isEqualToString:@"j"]) [files addObject:path];
     }
+}
+
+- (NSArray<NSString *> *)sourceFiles {
+    NSMutableArray<NSString *> *files = [NSMutableArray array];
+    [self addSourcesIn:_folder butIn:[NSSet setWithArray:@[ @"Frameworks", @"Build", @"node_modules" ]] to:files];
     return [files sortedArrayUsingSelector:@selector(compare:)];
 }
 

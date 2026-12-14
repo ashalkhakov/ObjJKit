@@ -77,6 +77,7 @@ static BOOL OJNodeIs(TSNode node, const char *type) {
 }
 
 static TSNode OJField(TSNode node, const char *name) {
+    if (ts_node_is_null(node)) return node;
     return ts_node_child_by_field_name(node, name, (uint32_t)strlen(name));
 }
 
