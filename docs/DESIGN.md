@@ -15,6 +15,12 @@ There are four parts:
   index.
 - **objj-dap**, a tool: the debug adapter, between UDCode and the browser
   the application runs in.
+
+  Both tools speak their protocols through LSPServerKit (UDQuakeTools'
+  language-server framework): `UDLanguageServer` for LSP's lifecycle and
+  the open documents' text, `UDJSONRPCConnection` under it,
+  `UDDAPConnection` for DAP, `UDStandardStreams` for the standard streams
+  as bytes. ObjJKit has no protocol code of its own.
 - **Objective-J**, the UDCode extension (`UDCodeExtension/`, prefix `OJU`):
   the language mode, and UDCode's build system, test runner and debugger for
   a Cappuccino project.
@@ -28,7 +34,7 @@ There are four parts:
 | **Service provider** | `OJToolchain` and its subclasses (`OJNodeToolchain`, `OJGoToolchain`), `OJBuildOutput`, `OJTestOutput`, the language server's answers (`OJCompletion`, `OJNavigation`, `OJRenaming`). |
 | **Coordinator** | `OJLanguageServer` (a request to the object that answers it), `OJDebugAdapter` (a debugging session: the editor's requests and the browser's events). |
 | **Controller** | The extension's sheets (`OJUNewProjectSheet`, `OJUNewClassSheet`): they show templates and send the toolchain's command. |
-| **Interfacer** | `OJParser` (tree-sitter-objj), `OJMessageStream` (LSP's and DAP's framed JSON on standard input and output), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
+| **Interfacer** | `OJParser` (tree-sitter-objj), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
 
 ## Where responsibilities go
 
@@ -126,8 +132,8 @@ There are four parts:
 - **Decides:** what is at a position (a class's name, a message's selector,
   a variable) and what is in scope there (the method's parameters and
   locals, the class's instance variables).
-- **Does:** takes an edit of its text and brings its tree and declarations
-  up to date.
+- **Does:** takes its text anew and brings its tree and declarations up to
+  date.
 - **Collaborates with:** `OJParser`, `OJDeclaration`.
 
 ### OJDeclaration — information holder
@@ -155,21 +161,22 @@ There are four parts:
 
 ## Cards: objj-lsp
 
-### OJLanguageServer — coordinator
+### OJLanguageServer — coordinator (LSPServerKit's UDLanguageServer)
 
-- **Knows:** the client's capabilities, the workspace.
-- **Does:** takes each LSP request and notification and hands it to the
-  object that answers: document changes to `OJWorkspace`; completion to
+- **Knows:** its capabilities, the workspace. The lifecycle and the open
+  documents' text are its superclass's.
+- **Does:** registers its requests on the connection and hands each to the
+  object that answers: a document's change to `OJWorkspace`; completion to
   `OJCompletion`; definition, references, hover, document and workspace
   symbols to `OJNavigation`; rename to `OJRenaming`. Publishes a document's
   diagnostics when it changes.
-- **Collaborates with:** `OJMessageStream`, `OJWorkspace`, the answers.
+- **Collaborates with:** `OJWorkspace`, the answers.
 
 ### OJWorkspace — structurer
 
 - **Knows:** the folder's `OJProject` and its `OJSourceIndex`; the open
   documents, whose text is the editor's and not the file's.
-- **Does:** applies a document's edits to its `OJSourceFile`; gives a
+- **Does:** gives a changed document's text to its `OJSourceFile`; gives a
   document's diagnostics (its syntax errors, an import that names no file,
   a class implemented with no such superclass).
 
@@ -185,12 +192,6 @@ There are four parts:
   framework's) and the edits that rename it everywhere.
 - **Collaborate with:** `OJSourceIndex`, `OJSourceFile`.
 
-### OJMessageStream — interfacer
-
-- **Does:** reads and writes messages framed with `Content-Length` on
-  standard input and output, as JSON. LSP's and DAP's framing is the same;
-  both tools use it.
-
 ## Cards: objj-dap
 
 ### OJDebugAdapter — coordinator
@@ -203,7 +204,7 @@ There are four parts:
 - **Does:** answers DAP requests (launch, breakpoints, continue and step,
   stack, scopes, variables, evaluate, disconnect) by asking the browser,
   and turns the browser's events into DAP's.
-- **Collaborates with:** `OJMessageStream`, `OJBrowser`.
+- **Collaborates with:** LSPServerKit's `UDDAPConnection`, `OJBrowser`.
 
 ### OJBrowser — interfacer
 
