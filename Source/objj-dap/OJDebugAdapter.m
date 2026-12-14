@@ -667,7 +667,22 @@
             return;
         }
         NSDictionary *variable = [self variableOfObject:result[@"result"] ?: @{}];
-        [request respondWithBody:@{ @"result": variable[@"value"], @"type": variable[@"type"], @"variablesReference": variable[@"variablesReference"] }];
+        NSString *object = [result valueForKeyPath:@"result.objectId"];
+        void (^answer)(NSString *) = ^(NSString *value) {
+            [request respondWithBody:@{ @"result": value, @"type": variable[@"type"], @"variablesReference": variable[@"variablesReference"] }];
+        };
+        if (![object isKindOfClass:[NSString class]]) {
+            answer(variable[@"value"]);
+            return;
+        }
+        // an Objective-J object as its class, as the variables show it
+        [self->_browser send:@"Runtime.callFunctionOn"
+                      params:@{ @"objectId": object, @"returnByValue": @YES, @"silent": @YES,
+                                @"functionDeclaration": @"function () { return this && this.isa && typeof this.isa.name === 'string' ? this.isa.name : ''; }" }
+                  completion:^(NSDictionary *named, NSString *failed) {
+                      NSString *name = [named valueForKeyPath:@"result.value"];
+                      answer([name isKindOfClass:[NSString class]] && name.length ? name : variable[@"value"]);
+                  }];
     }];
 }
 

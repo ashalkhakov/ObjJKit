@@ -301,6 +301,11 @@
     XCTAssertEqualObjects(byName[@"i"], @"0");
     NSDictionary *value = [self answerOf:@"evaluate" arguments:@{ @"expression": @"'i is ' + i", @"frameId": frames.firstObject[@"id"] }];
     XCTAssertEqualObjects(value[@"result"], @"\"i is 0\"");
+    // an Objective-J object is its class, which its isa names
+    value = [self answerOf:@"evaluate" arguments:@{ @"expression": @"({ isa: { name: 'CPView' }, _frame: 1 })", @"frameId": frames.firstObject[@"id"],
+                                                    @"context": @"hover" }];
+    XCTAssertEqualObjects(value[@"result"], @"CPView");
+    XCTAssertGreaterThan([value[@"variablesReference"] integerValue], 0);
 
     // a step is to the next line of the source; the loop comes round to the breakpoint
     [self answerOf:@"next" arguments:@{ @"threadId": @1 }];
