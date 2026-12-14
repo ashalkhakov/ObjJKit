@@ -73,7 +73,7 @@ else
     binaries="$inside/ObjectiveJ $(ls "$inside"/objj-lsp 2>/dev/null)"
   fi
   for tool in objj-lsp; do
-    ls "$inside/$tool" "$inside/$tool.exe" >/dev/null 2>&1 || { echo "udcx: no $tool in $bundle" >&2; exit 1; }
+    [ -e "$inside/$tool" ] || [ -e "$inside/$tool.exe" ] || { echo "udcx: no $tool in $bundle" >&2; exit 1; }
   done
   count=0
   for binary in $binaries; do

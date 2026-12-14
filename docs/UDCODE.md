@@ -67,3 +67,20 @@ packages' commands.
 
 The project's own settings (`"build"`, `"clean"`, `"test"`) replace any of
 these, as in every UDCode project.
+
+## New projects and classes
+
+The Editor menu has the extension's commands:
+
+- **New Cappuccino Project…** A template of the installed toolchain's
+  (`capp gen --list-templates`: Application, NibApplication, Framework,
+  ThemeDescriptor), a name and the folder to make it in. Create runs
+  `capp gen -t <template> <name>` there and opens the project in a window
+  of its own. What capp says when it makes nothing is shown in the dialog.
+- **New Objective-J Class…**, in a Cappuccino project: a class, a view, a
+  view controller, a window controller or a test case, its name and what
+  it is a subclass of (empty: the template's `CPObject`, `CPView`, …; a
+  class of the project's own is imported). The file, `<Name>.j`, goes in
+  the project's folder and opens in a tab. A test case's name ends in
+  `Test` and its file goes in `Test`, where ojtest and the Test navigator
+  find it.

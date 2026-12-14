@@ -5,6 +5,7 @@
 
 #import "OJToolchain.h"
 #import "OJProject.h"
+#import "OJTemplate.h"
 #import "OJToolOutputPrivate.h"
 
 NSString *OJShellCommandLine(NSArray<NSString *> *command) {
@@ -118,13 +119,16 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
 }
 
 /// What @a command prints, trimmed; nil: it could not run, or failed.
-- (NSString *)outputOfCommand:(NSArray<NSString *> *)command {
+/// What @a command, run in @a folder (nil: here), wrote, its errors too
+/// when @a errors; nil: it did not start. @a status: how it ended.
+- (NSString *)outputOfCommand:(NSArray<NSString *> *)command inFolder:(NSString *)folder errors:(BOOL)errors status:(int *)status {
     NSTask *task = [[NSTask alloc] init];
     task.launchPath = command.firstObject;
     task.arguments = [command subarrayWithRange:NSMakeRange(1, command.count - 1)];
+    if (folder) task.currentDirectoryPath = folder;
     NSPipe *output = [NSPipe pipe];
     task.standardOutput = output;
-    task.standardError = [NSFileHandle fileHandleWithNullDevice];
+    task.standardError = errors ? (id)output : [NSFileHandle fileHandleWithNullDevice];
     task.standardInput = [NSFileHandle fileHandleWithNullDevice];
     @try {
         [task launch];
@@ -133,13 +137,64 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
     }
     NSData *data = [output.fileHandleForReading readDataToEndOfFile];
     [task waitUntilExit];
-    if (task.terminationStatus != 0) return nil;
-    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (status) *status = task.terminationStatus;
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
     return [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+- (NSString *)outputOfCommand:(NSArray<NSString *> *)command {
+    int status = 0;
+    NSString *text = [self outputOfCommand:command inFolder:nil errors:NO status:&status];
+    return status == 0 ? text : nil;
+}
+
+- (OJProject *)makeProjectAtPath:(NSString *)path template:(OJTemplate *)template error:(NSError **)error {
+    NSString *problem = nil;
+    NSInteger code = OJErrorTool;
+    NSArray<NSString *> *command = [self commandMakingProjectAtPath:path template:template];
+    NSFileManager *files = [NSFileManager defaultManager];
+    BOOL folder = NO;
+    if (!command) {
+        problem = [NSString stringWithFormat:@"%@ has no tool that makes a project.", [[self class] displayName]];
+    } else if ([files fileExistsAtPath:path]) {
+        problem = [NSString stringWithFormat:@"%@ is there already.", path.lastPathComponent];
+        code = OJErrorFileExists;
+    } else if (![files fileExistsAtPath:path.stringByDeletingLastPathComponent isDirectory:&folder] || !folder) {
+        problem = [NSString stringWithFormat:@"There is no folder %@.", path.stringByDeletingLastPathComponent];
+    }
+    if (problem) {
+        if (error) *error = [NSError errorWithDomain:OJErrorDomain code:code
+                                            userInfo:@{ NSLocalizedDescriptionKey: problem }];
+        return nil;
+    }
+    // (a tool may end well having made nothing: the folder says)
+    NSString *said = [self outputOfCommand:command inFolder:path.stringByDeletingLastPathComponent errors:YES status:NULL];
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:path isDirectory:YES]];
+    if (!project && error) {
+        NSArray<NSString *> *lines = [said ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+        if (lines.count > 12) lines = [lines subarrayWithRange:NSMakeRange(lines.count - 12, 12)];
+        NSString *tool = [command.firstObject lastPathComponent];
+        *error = [NSError errorWithDomain:OJErrorDomain code:OJErrorTool userInfo:@{
+            NSLocalizedDescriptionKey: [NSString stringWithFormat:@"%@ made no project of the template %@.", tool, template.name],
+            NSLocalizedRecoverySuggestionErrorKey: said ? [lines componentsJoinedByString:@"\n"] : [tool stringByAppendingString:@" did not start."] }];
+    }
+    return project;
 }
 
 - (BOOL)isInstalled {
     return NO;
+}
+
+- (NSArray<OJTemplate *> *)projectTemplates {
+    return @[];
+}
+
+- (NSArray<NSString *> *)commandMakingProjectAtPath:(NSString *)path template:(OJTemplate *)template {
+    return nil;
+}
+
+- (NSArray<OJTemplate *> *)classTemplates {
+    return [OJTemplate classTemplates];
 }
 
 - (NSString *)version {
@@ -215,6 +270,22 @@ static NSString *const OJNodeServer =
 - (NSString *)version {
     NSString *capp = [self pathOfTool:@"capp" forProject:nil];
     return capp ? [self outputOfCommand:@[ capp, @"--version" ]] : nil;
+}
+
+- (NSArray<OJTemplate *> *)projectTemplates {
+    NSString *capp = [self pathOfTool:@"capp" forProject:nil];
+    NSString *listed = capp ? [self outputOfCommand:@[ capp, @"gen", @"--list-templates" ]] : nil;
+    NSMutableArray<OJTemplate *> *templates = [NSMutableArray array];
+    for (NSString *line in [listed componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+        NSString *name = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (name.length) [templates addObject:[OJTemplate projectTemplateNamed:name]];
+    }
+    return templates;
+}
+
+- (NSArray<NSString *> *)commandMakingProjectAtPath:(NSString *)path template:(OJTemplate *)template {
+    NSString *capp = [self pathOfTool:@"capp" forProject:nil];
+    return capp ? @[ capp, @"gen", @"-t", template.name, path ] : nil;
 }
 
 - (BOOL)buildsProject:(OJProject *)project {

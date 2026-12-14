@@ -17,4 +17,7 @@ OBJJKIT_EXPORT NSErrorDomain const OJErrorDomain;
 
 typedef NS_ENUM(NSInteger, OJErrorCode) {
     OJErrorQuery = 1,       /* a query that does not compile */
+    OJErrorClassName,       /* a new class's name that can't be one */
+    OJErrorFileExists,      /* a new class's file, or a new project's folder, is there already */
+    OJErrorTool,            /* a toolchain's tool did not do what was asked */
 };

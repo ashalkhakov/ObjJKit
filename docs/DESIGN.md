@@ -33,7 +33,7 @@ There are four parts:
 | **Structurer** | `OJSourceIndex`: the files and what they declare, by name and by selector. `OJWorkspace` (objj-lsp): the open documents over the folder's files. |
 | **Service provider** | `OJToolchain` and its subclasses (`OJNodeToolchain`, `OJGoToolchain`), `OJBuildOutput`, `OJTestOutput`, the language server's answers (`OJCompletion`, `OJNavigation`, `OJRenaming`). |
 | **Coordinator** | `OJLanguageServer` (a request to the object that answers it), `OJDebugAdapter` (a debugging session: the editor's requests and the browser's events). |
-| **Controller** | The extension's sheets (`OJUNewProjectSheet`, `OJUNewClassSheet`): they show templates and send the toolchain's command. |
+| **Controller** | The extension's commands (`OJUCommands`) and their dialogs (`OJUNewProjectDialog`, `OJUNewClassDialog`): they show templates and what is typed, and ask the toolchain or the project to make it. |
 | **Interfacer** | `OJParser` (tree-sitter-objj), `OJCompiledFramework` (a framework's static file), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
 
 ## Where responsibilities go
@@ -85,8 +85,11 @@ There are four parts:
 - **Decides:** whether a folder is a Cappuccino project (`+projectAtURL:`
   answers nil for any other); which kind it is (application, framework);
   which file an `@import` names, local (`"File.j"`) or a framework's
-  (`<AppKit/CPView.j>`).
-- **Collaborates with:** `OJToolchain`.
+  (`<AppKit/CPView.j>`); where a new class's file goes (beside its main
+  file; a test case with its tests) and what it imports.
+- **Does:** adds a class's file from a template
+  (`-addClassNamed:superclassName:template:error:`).
+- **Collaborates with:** `OJToolchain`, `OJTemplate`.
 
 ### OJToolchain — service provider
 
@@ -99,8 +102,11 @@ There are four parts:
   the first that builds it).
 - **Does:** gives the command line for each thing done to a project: build
   (debug or release), clean, run its tests (all, some files, one test),
-  serve it on a port, make a project or a class from a template. Lists its
-  templates. Makes the readers of its tools' output.
+  serve it on a port, make a project from a template. Lists its project
+  templates (capp's) and its class templates. Makes a project
+  (`-makeProjectAtPath:template:error:`: runs its tool, and says what the
+  tool said when no project came of it). Makes the readers of its tools'
+  output.
 - **Collaborates with:** `OJProject`, `OJBuildOutput`, `OJTestOutput`,
   `OJTemplate`.
 - **Subclasses:** `OJNodeToolchain` (Cappuccino 1.x: `jake`, `ojtest`,
@@ -120,8 +126,10 @@ There are four parts:
 
 ### OJTemplate — information holder
 
-- **Knows:** its name, what it makes (a project, a class), its description,
-  the values it asks for.
+- **Knows:** its name, what it makes (a project, a class), its description;
+  a class's: its superclass and its first text.
+- **Decides:** what keeps a name from being its project's or its class's
+  (a test case's ends in Test).
 
 ### OJParser — interfacer
 
@@ -234,15 +242,14 @@ There are four parts:
 ## Cards: Objective-J, the UDCode extension
 
 The mode is `objj`: `.j` files and files named `Jakefile` or ending in
-`.jake`. An extension's window parts (the Editor menu's items) are active
-where the folder is a Cappuccino project
-(`workspaceContains:Info.plist`, then `OJProject`'s say).
+`.jake`. The Editor menu's items are in every window (a project is made
+from any); each says whether it can be chosen there.
 
 ### OJUExtension — interfacer
 
 - **Does:** answers UDCode (`UDExtension`): the grammar; `objj-lsp`'s
   command; its build system, debugger and test runners; the Editor menu's
-  items, from `OJUMenu.xib` (New Cappuccino Project…, New Class…).
+  items, a window's `OJUCommands`'.
 
 ### OJUBuildSystem — interfacer (UDBuildSystem)
 
@@ -266,9 +273,23 @@ where the folder is a Cappuccino project
   the project's folder, the toolchain's serve command and the page to open.
   Run Without Debugging is the same launch, without breakpoints.
 
-### OJUNewProjectSheet, OJUNewClassSheet — controllers
+### OJUCommands — controller
 
-- **Do:** show the toolchain's templates and the values one asks for (a
-  name, a folder; a class's name and superclass), run the toolchain's
-  command, and open what it made. Each has its XIB.
-- **Collaborate with:** `OJToolchain`, `OJTemplate`, UDCode's workbench.
+- **Knows:** its window (UDCode's workbench) and its menu items, from
+  `OJUMenu.xib`: New Cappuccino Project…, New Objective-J Class….
+- **Does:** says which can be chosen (a project where a toolchain is
+  installed, a class in a Cappuccino project), runs the item's dialog, and
+  has the window show what was made: a project's folder, which opens in a
+  window of its own; a class's file.
+- **Collaborates with:** the dialogs, `OJToolchain`, `OJProject`.
+
+### OJUNewProjectDialog, OJUNewClassDialog — controllers
+
+- **Do:** show the templates and the values asked for (a name, a folder; a
+  class's name and superclass), the template's problem with what is typed
+  under the fields, and on Create ask for it to be made:
+  `-[OJToolchain makeProjectAtPath:template:error:]`,
+  `-[OJProject addClassNamed:superclassName:template:error:]`. What could
+  not be made is said under the fields too. Each has its XIB
+  (`OJUNewProject.xib`, `OJUNewClass.xib`).
+- **Collaborate with:** `OJToolchain`, `OJProject`, `OJTemplate`.

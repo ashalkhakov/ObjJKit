@@ -11,5 +11,6 @@
 #import <ObjJKit/OJProject.h>
 #import <ObjJKit/OJSourceFile.h>
 #import <ObjJKit/OJSourceIndex.h>
+#import <ObjJKit/OJTemplate.h>
 #import <ObjJKit/OJToolOutput.h>
 #import <ObjJKit/OJToolchain.h>

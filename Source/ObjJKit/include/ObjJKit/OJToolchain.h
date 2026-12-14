@@ -12,7 +12,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class OJProject, OJBuildOutput, OJTestOutput;
+@class OJProject, OJBuildOutput, OJTestOutput, OJTemplate;
 
 @interface OJToolchain : NSObject
 
@@ -63,6 +63,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// Serves the project's folder at http://127.0.0.1:<port>/ until it is ended.
 - (nullable NSArray<NSString *> *)serveCommandForProject:(OJProject *)project port:(NSUInteger)port;
 
+/// What a new project can start as: its tool's templates; none: its tool
+/// is not there.
+- (NSArray<OJTemplate *> *)projectTemplates;
+/// Makes a project of @a template in the folder @a path, which is not
+/// there yet. Its tool may end well having made nothing:
+/// +[OJProject projectAtURL:] of the folder says whether it did.
+- (nullable NSArray<NSString *> *)commandMakingProjectAtPath:(NSString *)path template:(OJTemplate *)template;
+/// A new project of @a template in the folder @a path, made by its tool,
+/// run in the folder above it; nil: the folder is there already, or the
+/// tool made no project (@a error has what it said).
+- (nullable OJProject *)makeProjectAtPath:(NSString *)path template:(OJTemplate *)template error:(NSError **)error;
+/// What a new class can start as.
+- (NSArray<OJTemplate *> *)classTemplates;
 /// The readers of its tools' output, each new.
 - (OJBuildOutput *)buildOutput;
 - (OJTestOutput *)testOutput;

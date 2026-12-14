@@ -21,6 +21,7 @@ ObjJKitTests_OBJC_FILES = \
 	OJQueriesTests.m \
 	OJSourceFileTests.m \
 	OJSourceIndexTests.m \
+	OJTemplateTests.m \
 	OJToolOutputTests.m \
 	OJToolchainTests.m \
 	OJLanguageServerTests.m \

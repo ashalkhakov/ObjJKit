@@ -17,13 +17,20 @@ BUNDLE_NAME = ObjectiveJTests
 ObjectiveJTests_STANDARD_INSTALL = no
 
 ObjectiveJTests_OBJC_FILES = \
+	OJUCommandsTests.m \
 	OJUProjectTests.m \
 	OJUTests.m \
 	../OJUBuildSystem.m \
+	../OJUCommands.m \
 	../OJUExtension.m \
+	../OJUNewClassDialog.m \
+	../OJUNewProjectDialog.m \
 	../OJUTestRunner.m
 ObjectiveJTests_RESOURCE_FILES = \
 	../Resources/LanguageInfo.plist \
+	../Resources/OJUMenu.xib \
+	../Resources/OJUNewClass.xib \
+	../Resources/OJUNewProject.xib \
 	../Resources/highlights-objj.scm \
 	../Resources/outline-objj.scm
 

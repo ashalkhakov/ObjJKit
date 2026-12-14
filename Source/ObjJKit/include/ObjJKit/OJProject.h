@@ -11,6 +11,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class OJTemplate;
+
 typedef NS_ENUM(NSInteger, OJProjectKind) {
     OJProjectKindApplication,
     OJProjectKindFramework,
@@ -46,6 +48,14 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 @property (nonatomic, readonly, copy) NSArray<NSString *> *sourceFiles;
 /// Its test files: those of sourceFiles in Test or Tests named …Test.j.
 @property (nonatomic, readonly, copy) NSArray<NSString *> *testFiles;
+
+/// A new file of its own for the class @a name, started from @a template
+/// as a subclass of @a superclassName (nil: the template's; one a file of
+/// the project is named for is imported): beside the project's main file,
+/// a test case in its tests' folder. Its path; nil: the name can't be a
+/// class's, or its file is there already (@a error says).
+- (nullable NSString *)addClassNamed:(NSString *)name superclassName:(nullable NSString *)superclassName
+                            template:(OJTemplate *)template error:(NSError **)error;
 
 /// The toolchain its settings name (.udcode/settings.json's
 /// "cappuccino": { "toolchain": … }); nil: they name none.

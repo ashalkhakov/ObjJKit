@@ -71,7 +71,10 @@
     NSArray<NSString *> *command = [extension languageServerCommandForIdentifier:OJUObjectiveJMode];
     XCTAssertEqual(command.count, 1u);
     XCTAssertEqualObjects(command.firstObject.lastPathComponent.stringByDeletingPathExtension, @"objj-lsp");
-    XCTAssertTrue([[NSFileManager defaultManager] isExecutableFileAtPath:command.firstObject], @"%@", command);
+    // (GNUstep on Windows names it without its .exe, which NSTask adds)
+    NSFileManager *files = [NSFileManager defaultManager];
+    XCTAssertTrue([files fileExistsAtPath:command.firstObject]
+                  || [files fileExistsAtPath:[command.firstObject stringByAppendingPathExtension:@"exe"]], @"%@", command);
     XCTAssertNil([extension languageServerCommandForIdentifier:@"javascript"]);
 }
 

@@ -36,6 +36,7 @@ ObjJKit_OBJC_FILES = \
 	Source/ObjJKit/OJProject.m \
 	Source/ObjJKit/OJSourceFile.m \
 	Source/ObjJKit/OJSourceIndex.m \
+	Source/ObjJKit/OJTemplate.m \
 	Source/ObjJKit/OJToolOutput.m \
 	Source/ObjJKit/OJToolchain.m
 
@@ -55,6 +56,7 @@ ObjJKit_HEADER_FILES = \
 	OJProject.h \
 	OJSourceFile.h \
 	OJSourceIndex.h \
+	OJTemplate.h \
 	OJToolOutput.h \
 	OJToolchain.h \
 	ObjJKit.h

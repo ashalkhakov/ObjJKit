@@ -4,6 +4,7 @@
 //
 
 #import "OJProject.h"
+#import "OJTemplate.h"
 
 @implementation OJProject {
     NSDictionary *_info;
@@ -119,6 +120,41 @@
         if ([inside containsObject:@"Test"] || [inside containsObject:@"Tests"]) [files addObject:path];
     }
     return files;
+}
+
+- (NSString *)addClassNamed:(NSString *)name superclassName:(NSString *)superclassName
+                   template:(OJTemplate *)template error:(NSError **)error {
+    NSString *problem = [template problemWithClassName:name];
+    if (problem) {
+        if (error) *error = [NSError errorWithDomain:OJErrorDomain code:OJErrorClassName userInfo:@{ NSLocalizedDescriptionKey: problem }];
+        return nil;
+    }
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *inside = @"";
+    if (template.testCase) inside = [self existing:@"Tests"] && ![self existing:@"Test"] ? @"Tests" : @"Test";
+    NSString *folder = [_folder stringByAppendingPathComponent:inside];
+    NSString *path = [folder stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"j"]];
+    if ([files fileExistsAtPath:path]) {
+        NSString *said = [NSString stringWithFormat:@"%@ is there already.", [inside stringByAppendingPathComponent:path.lastPathComponent]];
+        if (error) *error = [NSError errorWithDomain:OJErrorDomain code:OJErrorFileExists userInfo:@{ NSLocalizedDescriptionKey: said }];
+        return nil;
+    }
+    // a superclass of the project's own: the file named for it
+    NSString *import = nil;
+    if (superclassName.length && ![superclassName isEqualToString:template.superclassName]) {
+        NSString *wanted = [superclassName stringByAppendingPathExtension:@"j"];
+        for (NSString *source in self.sourceFiles) {
+            if (![source.lastPathComponent isEqualToString:wanted]) continue;
+            NSString *fromFolder = [source substringFromIndex:_folder.length + 1];
+            import = inside.length ? [@"../" stringByAppendingString:fromFolder] : fromFolder;
+            if ([fromFolder hasPrefix:[inside stringByAppendingString:@"/"]]) import = [fromFolder substringFromIndex:inside.length + 1];
+            break;
+        }
+    }
+    NSString *text = [template textForClassNamed:name superclassName:superclassName import:import];
+    if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:error]
+        || ![text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:error]) return nil;
+    return path;
 }
 
 - (NSString *)toolchainName {
