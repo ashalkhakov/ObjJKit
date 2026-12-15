@@ -1,0 +1,12 @@
+{
+  "name": "objj",
+  "publisher": "ashalkhakov",
+  "displayName": "Objective-J",
+  "description": "Cappuccino applications in UDCode: Objective-J edited, built, tested and run",
+  "version": "0.0.0",
+  "license": "MIT",
+  "repository": "https://github.com/ashalkhakov/ObjJKit",
+  "engines": { "udcode": "^0.22.9" },
+  "main": "./ObjectiveJ.bundle",
+  "updates": "https://github.com/ashalkhakov/ObjJKit/releases/latest/download/ashalkhakov.objj-{platform}.json"
+}

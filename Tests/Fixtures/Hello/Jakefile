@@ -1,0 +1,6 @@
+var app = CAPPUCCINO.Jake.applicationtask.app;
+
+app("Hello", function(task)
+{
+    task.setSources(new JAKE.FileList("*.j"));
+});

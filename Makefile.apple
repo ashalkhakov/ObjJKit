@@ -1,0 +1,54 @@
+# ObjJKit on macOS, the familiar way (gnustep-release-actions' macos.yml
+# runs the same). The Xcode project is .tools/genxcodeproj.py's.
+#
+#   make -f Makefile.apple                        ObjJKit.xcframework (macOS,
+#                                                 universal) and, where UDCode's
+#                                                 SDK is in .deps, UDCode's
+#                                                 Objective-J extension
+#                                                 (ObjectiveJ.bundle)
+#   make -f Makefile.apple check                  the tests (ObjJKitTests; the
+#                                                 extension's, ObjectiveJTests)
+#   make -f Makefile.apple install DESTDIR=<dir>  the xcframework
+#
+# GNUstep: GNUmakefile.
+
+BUILD = build
+DERIVED = $(BUILD)/DerivedData
+PRODUCTS = $(DERIVED)/Build/Products
+# Where a failed test's result bundle is kept (CI uploads it from there).
+RESULTS ?= $(or $(RUNNER_TEMP),$(BUILD))
+XCODEBUILD = xcodebuild -project ObjJKit.xcodeproj -derivedDataPath $(DERIVED)
+# UDCode's Objective-J extension, where UDCode's SDK is in .deps
+# (.github/pins.env's UDCODEKIT_VERSION): its bundle, which Scripts/udcx.sh
+# packages, and its tests.
+OBJECTIVEJ = $(if $(wildcard .deps/UDCodeKit.xcframework),ObjectiveJ)
+
+.PHONY: all check install clean udcode-extension
+
+all:
+	$(XCODEBUILD) -scheme ObjJKit -configuration Release -destination "generic/platform=macOS" build
+	rm -rf $(BUILD)/ObjJKit.xcframework
+	xcodebuild -create-xcframework -framework $(PRODUCTS)/Release/ObjJKit.framework \
+	  -output $(BUILD)/ObjJKit.xcframework
+	$(if $(OBJECTIVEJ),$(MAKE) -f Makefile.apple udcode-extension)
+
+udcode-extension:
+	$(XCODEBUILD) -scheme ObjectiveJ -configuration Release -destination 'generic/platform=macOS' build
+
+check:
+	rm -rf $(RESULTS)/ObjJKitTests.xcresult
+	$(XCODEBUILD) -scheme ObjJKit -configuration Debug -destination 'platform=macOS' \
+	  -resultBundlePath $(RESULTS)/ObjJKitTests.xcresult test
+	@if [ -n "$(OBJECTIVEJ)" ]; then \
+	  rm -rf $(RESULTS)/ObjectiveJTests.xcresult; \
+	  $(XCODEBUILD) -scheme ObjectiveJ -configuration Debug -destination 'platform=macOS' \
+	    -resultBundlePath $(RESULTS)/ObjectiveJTests.xcresult test || exit 1; \
+	fi
+
+install: all
+	mkdir -p $(DESTDIR)
+	rm -rf $(DESTDIR)/ObjJKit.xcframework
+	cp -R $(BUILD)/ObjJKit.xcframework $(DESTDIR)/
+
+clean:
+	rm -rf $(BUILD)

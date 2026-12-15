@@ -1,0 +1,16 @@
+//
+//  OJUTestRunner.h
+//  Objective-J, the UDCode extension
+//
+//  UDCode's test runner for a Cappuccino project's OJUnit tests: its test
+//  files' cases in the catalog, the toolchain's command for some of them or
+//  all, and a run's lines read with the toolchain's reader.
+//
+
+#import <UDCodeKit/UDCodeKit.h>
+
+/// The kind of the suites it finds and runs.
+extern NSString *const OJUTestKind;
+
+@interface OJUTestRunner : UDTestRunner
+@end

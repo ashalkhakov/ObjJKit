@@ -1,0 +1,167 @@
+//
+//  OJUProjectTests.m
+//  ObjectiveJTests
+//
+//  A Cappuccino project as UDCode has it: its build system's commands and
+//  issues, and its tests in the catalog.
+//
+
+#import <XCTest/XCTest.h>
+#import <UDCodeKit/UDCodeKit.h>
+#import "OJUBrowserDebugger.h"
+#import "OJUBuildSystem.h"
+#import "OJUExtension.h"
+#import "OJUTestRunner.h"
+
+@interface OJUProjectTests : XCTestCase
+@property (nonatomic, copy) NSString *folder;
+@property (nonatomic, strong) UDProject *project;
+@end
+
+@implementation OJUProjectTests
+
+- (void)write:(NSString *)text to:(NSString *)name {
+    NSString *path = [self.folder stringByAppendingPathComponent:name];
+    [[NSFileManager defaultManager] createDirectoryAtPath:path.stringByDeletingLastPathComponent
+                              withIntermediateDirectories:YES attributes:nil error:NULL];
+    [text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
+/// The project's own tools (its node_modules/.bin), which a toolchain finds first.
+- (NSString *)tool:(NSString *)name {
+#if defined(_WIN32)
+    name = [name stringByAppendingString:@".exe"];
+#endif
+    NSString *inside = [@"node_modules/.bin" stringByAppendingPathComponent:name];
+    [self write:@"#!/bin/sh\nexit 0\n" to:inside];
+    NSString *path = [self.folder stringByAppendingPathComponent:inside];
+    [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:path error:NULL];
+    return path;
+}
+
+- (void)setUp {
+    [super setUp];
+    NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    [[NSFileManager defaultManager] createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+    self.folder = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:folder]].folderURL.path;
+    [self write:@"{ CPBundleName = Hello; }" to:@"Info.plist"];
+    [self write:@"// tasks\n" to:@"Jakefile"];
+    [self write:@"@implementation HelloTest : OJTestCase\n\n- (void)testPasses\n{\n}\n\n- (void)testFails\n{\n}\n\n@end\n"
+             to:@"Test/HelloTest.j"];
+    [self write:@"@implementation OtherTest : OJTestCase\n- (void)testOne\n{\n}\n@end\n" to:@"Test/OtherTest.j"];
+    self.project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:self.folder]];
+}
+
+- (void)tearDown {
+    [[NSFileManager defaultManager] removeItemAtPath:self.folder error:NULL];
+    [super tearDown];
+}
+
+- (void)testItBuildsACappuccinoProjectAndNoOther {
+    XCTAssertTrue([OJUBuildSystem buildsProject:self.project]);
+    XCTAssertEqualObjects([OJUBuildSystem name], @"Cappuccino");
+    [self write:@"{ CFBundleName = Hello; }" to:@"Info.plist"];
+    XCTAssertFalse([OJUBuildSystem buildsProject:self.project]);
+}
+
+- (void)testItsCommandsAreTheToolchains {
+    NSString *jake = [self tool:@"jake"], *ojtest = [self tool:@"ojtest"];
+    [self tool:@"node"];
+    OJUBuildSystem *build = [[OJUBuildSystem alloc] initWithProject:self.project];
+    NSDictionary *expected = @{ @"build": jake, @"clean": [jake stringByAppendingString:@" clean"] };
+    XCTAssertEqualObjects(build.inferredSettings, expected);
+    // Run: a page of the project's, in a browser
+    [self write:@"<html></html>" to:@"index.html"];
+    NSMutableDictionary *withPage = [expected mutableCopy];
+    withPage[@"debugger"] = @"objj";
+    withPage[@"run"] = @{ @"program": @"index.html" };
+    XCTAssertEqualObjects(build.inferredSettings, withPage);
+    [self write:@"<html></html>" to:@"index-debug.html"];
+    XCTAssertEqualObjects(build.inferredSettings[@"run"], @{ @"program": @"index-debug.html" }, @"the one that loads its sources as they are");
+    NSString *all = [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"];
+    XCTAssertEqualObjects(build.testCommand, all);
+    XCTAssertTrue([build.testRunners.firstObject isKindOfClass:[OJUTestRunner class]]);
+}
+
+- (void)testItsDebuggerIsTheBrowsers {
+    XCTAssertEqualObjects([[[OJUExtension alloc] init] debuggerClasses], @[ [OJUBrowserDebugger class] ]);
+    XCTAssertEqualObjects([OJUBrowserDebugger name], @"objj");
+    XCTAssertTrue([OJUBrowserDebugger isAdapterCommand:@[ @"/x/ObjectiveJ.bundle/objj-dap" ]]);
+    XCTAssertTrue([OJUBrowserDebugger isAdapterCommand:@[ @"C:/x/ObjectiveJ.bundle/objj-dap.exe" ]]);
+    XCTAssertFalse([OJUBrowserDebugger isAdapterCommand:@[ @"/usr/bin/lldb-dap" ]]);
+    // a page is run as it is: no executable of that name is looked for
+    [self write:@"<html></html>" to:@"index-debug.html"];
+    NSString *page = [self.folder stringByAppendingPathComponent:@"index-debug.html"];
+    XCTAssertEqualObjects([OJUBrowserDebugger programAtPath:page], page);
+    XCTAssertNil([OJUBrowserDebugger programAtPath:[self.folder stringByAppendingPathComponent:@"index.html"]]);
+    XCTAssertNil([OJUBrowserDebugger programAtPath:self.folder]);
+    NSDictionary *launch = [OJUBrowserDebugger launchArgumentsForProgram:page arguments:@[] directory:self.folder environment:@{}];
+    XCTAssertEqualObjects(launch, (@{ @"program": page, @"cwd": self.folder }));
+}
+
+- (void)testABuildsLinesAreIssues {
+    [self tool:@"jake"];
+    [self tool:@"node"];
+    OJUBuildSystem *build = [[OJUBuildSystem alloc] initWithProject:self.project];
+    UDDiagnosticItem *item = nil;
+    NSString *path = nil;
+    XCTAssertFalse([build readLine:@"    var x = ;" inFolder:self.folder diagnostic:&item path:&path]);
+    XCTAssertFalse([build readLine:@"            ^" inFolder:self.folder diagnostic:&item path:&path]);
+    NSString *file = [self.folder stringByAppendingPathComponent:@"AppController.j"];
+    NSString *line = [NSString stringWithFormat:@"ERROR line 18 in file:%@:18: Unexpected token (18:12)", file];
+    XCTAssertTrue([build readLine:line inFolder:self.folder diagnostic:&item path:&path]);
+    XCTAssertEqualObjects(path, file);
+    XCTAssertEqual(item.line, 18);
+    XCTAssertEqual(item.column, 12);
+    XCTAssertEqual(item.severity, UDDiagnosticSeverityError);
+    XCTAssertEqualObjects(item.message, @"Unexpected token (18:12)");
+    line = [NSString stringWithFormat:@"WARNING line 3 in file:%@:3: Variable 'q' is never read", file];
+    XCTAssertTrue([build readLine:line inFolder:self.folder diagnostic:&item path:&path]);
+    XCTAssertEqual(item.severity, UDDiagnosticSeverityWarning);
+    XCTAssertFalse([build readLine:@"a.c:3:1: error: a compiler's" inFolder:self.folder diagnostic:&item path:&path]);
+}
+
+- (void)testItsTestsAreInTheCatalogAndARunMarksThem {
+    NSString *ojtest = [self tool:@"ojtest"];
+    [self tool:@"jake"];
+    [self tool:@"node"];
+    OJUTestRunner *runner = [[OJUTestRunner alloc] initWithProject:self.project];
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    catalog.runners = @[ runner ];
+    [runner addTestsToCatalog:catalog];
+    XCTAssertEqualObjects([catalog.suites valueForKey:@"name"], (@[ @"HelloTest", @"OtherTest" ]));
+    UDTestSuite *hello = [catalog suiteNamed:@"HelloTest"];
+    XCTAssertEqualObjects([hello.tests valueForKey:@"name"], (@[ @"testPasses", @"testFails" ]));
+    XCTAssertEqualObjects(hello.path, [self.folder stringByAppendingPathComponent:@"Test/HelloTest.j"]);
+    XCTAssertEqual(hello.line, 1);
+    UDTest *passes = hello.tests[0], *fails = hello.tests[1], *one = [catalog suiteNamed:@"OtherTest"].tests[0];
+    XCTAssertEqual(fails.line, 7);
+    XCTAssertTrue([runner runsSuite:hello]);
+
+    // one test is named; a suite asked for whole is its file
+    XCTAssertEqualObjects([runner commandRunningTests:@[ fails ]], [ojtest stringByAppendingString:@" Test/HelloTest.j:testFails"]);
+    NSArray *asked = @[ passes, fails, one ];
+    XCTAssertEqualObjects([runner commandRunningTests:asked], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
+    XCTAssertEqualObjects([runner commandRunningTests:nil], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
+
+    UDTestFailure *failure = nil;
+    XCTAssertTrue([runner readLine:@"HelloTest.." inCatalog:catalog failure:&failure]);
+    XCTAssertEqual(passes.status, UDTestStatusRunning);
+    XCTAssertEqual(one.status, UDTestStatusNotRun);
+    XCTAssertTrue([runner readLine:@"addFailure test=[HelloTest testFails]: sum expected:<3> but was:<2>" inCatalog:catalog failure:&failure]);
+    XCTAssertEqual(failure.test, fails);
+    XCTAssertEqualObjects(failure.file, hello.path);
+    XCTAssertEqual(failure.line, 7);
+    XCTAssertEqualObjects(failure.message, @"sum expected:<3> but was:<2>");
+    XCTAssertEqual(fails.status, UDTestStatusFailed);
+    failure = nil;
+    XCTAssertFalse([runner readLine:@"Trace not implemented" inCatalog:catalog failure:&failure]);
+    XCTAssertFalse([runner readLine:@"Unrelated" inCatalog:catalog failure:&failure], @"no suite of its");
+    XCTAssertTrue([runner readLine:@"Test suite failed with 0 errors and 1 failures and 1 successes" inCatalog:catalog failure:&failure]);
+    XCTAssertNil(failure);
+    XCTAssertEqual(passes.status, UDTestStatusPassed);
+    XCTAssertEqual(fails.status, UDTestStatusFailed);
+    XCTAssertEqual(one.status, UDTestStatusNotRun, @"its suite did not run");
+}
+
+@end
