@@ -5,6 +5,8 @@
 UDCode an editor for Objective-J and a place to build, run, test and debug
 Cappuccino applications, on macOS, Linux and Windows.
 
+![UDCode stopped at a breakpoint in a Cappuccino application's AppController.j: the Objective-J stack, the method's variables](Screenshots/udcode-debugger-macos.png)
+
 ObjJKit runs the project's own Cappuccino toolchain and reimplements none of
 its tools. [docs/DESIGN.md](docs/DESIGN.md) has the objects and what each is
 responsible for.
