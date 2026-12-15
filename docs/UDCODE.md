@@ -61,7 +61,7 @@ packages' commands.
 |---|---|
 | Debug › Build | `jake`, in the project's folder |
 | Debug › Clean | `jake clean` |
-| Issues | the compiler's errors and warnings (`ERROR line 18 in file:…`), each at its line and column. UDCode reads a build system's own lines from the version that has `-[UDBuildSystem readLine:inFolder:diagnostic:path:]`; before it they are in the build's log only |
+| Issues | the compiler's errors and warnings (`ERROR line 18 in file:…`), each at its line and column. The extension reads jake's lines for UDCode (`-[UDBuildSystem readLine:inFolder:diagnostic:path:]`) |
 | Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources |
 | Running tests | `ojtest` with the files, or `File.j:testName` for single tests. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
 
@@ -126,8 +126,7 @@ folder):
                                    "Foundation": "~/src/cappuccino/Foundation" } } }
 
 UDCode runs a page through `+[UDDebugger programAtPath:]`, which the
-extension's debugger answers with the page itself; a UDCode before that
-method looks for a program of that name the build made.
+extension's debugger answers with the page itself.
 
 ## New projects and classes
 
