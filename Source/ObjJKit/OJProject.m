@@ -253,12 +253,25 @@
     return [build isKindOfClass:[NSString class]] && [build length] ? build : nil;
 }
 
+/// The served URL's folder, as its text says it (Foundation's URL paths
+/// lose a trailing slash): /desk/ of …/desk/ and of …/desk/index.html.
+- (NSString *)servedFolderPath {
+    NSString *url = self.servedURL;
+    NSRange scheme = url ? [url rangeOfString:@"://"] : NSMakeRange(NSNotFound, 0);
+    if (scheme.location == NSNotFound) return nil;
+    NSUInteger start = NSMaxRange(scheme);
+    NSRange end = [url rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]
+                                       options:0 range:NSMakeRange(start, url.length - start)];
+    NSString *rest = [url substringWithRange:NSMakeRange(start, (end.location == NSNotFound ? url.length : end.location) - start)];
+    NSRange slash = [rest rangeOfString:@"/"];
+    if (slash.location == NSNotFound) return @"/";
+    NSString *path = [rest substringFromIndex:slash.location];
+    return [path substringToIndex:[path rangeOfString:@"/" options:NSBackwardsSearch].location + 1];
+}
+
 - (NSDictionary<NSString *, NSString *> *)pathMapping {
     NSMutableDictionary<NSString *, NSString *> *mapping = [NSMutableDictionary dictionary];
-    NSURLComponents *served = self.servedURL ? [NSURLComponents componentsWithString:self.servedURL] : nil;
-    NSString *own = served.path.length ? served.path : nil;
-    if (own && ![own hasSuffix:@"/"]) own = [own.stringByDeletingLastPathComponent stringByAppendingString:@"/"];
-    if ([own isEqualToString:@"//"]) own = @"/";
+    NSString *own = self.servedFolderPath;
     if (own) mapping[own] = _folder;
     id named = self.cappuccinoSettings[@"pathMapping"];
     if ([named isKindOfClass:[NSDictionary class]]) {

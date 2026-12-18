@@ -148,6 +148,10 @@
                           @"the page's own folder is the project's");
     OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080/desk/\" } }", [self path:@".udcode/settings.json"]);
     XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/desk/": self.project.folderURL.path }), @"a folder's URL");
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080/desk/?from=/shop/\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/desk/": self.project.folderURL.path }), @"not its query");
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/": self.project.folderURL.path }), @"an origin");
     OJWrite(@"{ \"cappuccino\": { \"serve\": \"node serve.js\" } }", [self path:@".udcode/settings.json"]);
     XCTAssertNil(self.project.serveCommand, @"a program and its arguments, not a line");
 }
