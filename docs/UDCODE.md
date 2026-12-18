@@ -144,8 +144,8 @@ folder):
 
     { "cappuccino": {
         "build": "make -C ../.. web",
-        "serve": [ "node", "../serve.js", "../../Build/web", "8080" ],
-        "url": "http://127.0.0.1:8080/desk/",
+        "serve": [ "node", "../serve.js", "../../Build/Web", "8080" ],
+        "url": "http://localhost:8080/desk/",
         "pathMapping": { "/desk/OFKit/": "../OFKit" } } }
 
 - `build`: the command line Build runs (in its folder); else its

@@ -255,7 +255,7 @@
 
 - (NSDictionary<NSString *, NSString *> *)pathMapping {
     NSMutableDictionary<NSString *, NSString *> *mapping = [NSMutableDictionary dictionary];
-    NSURL *served = self.servedURL ? [NSURL URLWithString:self.servedURL] : nil;
+    NSURLComponents *served = self.servedURL ? [NSURLComponents componentsWithString:self.servedURL] : nil;
     NSString *own = served.path.length ? served.path : nil;
     if (own && ![own hasSuffix:@"/"]) own = [own.stringByDeletingLastPathComponent stringByAppendingString:@"/"];
     if ([own isEqualToString:@"//"]) own = @"/";
