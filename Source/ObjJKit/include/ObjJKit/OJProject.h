@@ -23,6 +23,11 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// The project @a folder is; nil: it is no Cappuccino project (it has no
 /// Info.plist of Cappuccino's, or neither a Jakefile nor a main file).
 + (nullable instancetype)projectAtURL:(NSURL *)folder;
+/// The projects of @a folder: itself when it is one, else those in its
+/// folders, three deep (a server's folder with its web applications in
+/// Web/), by path. Hidden folders, packages' (node_modules), builds' (Build)
+/// and frameworks' (Frameworks) are not looked in.
++ (NSArray<OJProject *> *)projectsInFolderURL:(NSURL *)folder;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (nonatomic, readonly, copy) NSURL *folderURL;
@@ -77,6 +82,24 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// ("cappuccino": { "sources": { "AppKit": a folder, from the project's
 /// when it is relative } }); nil: they name none.
 - (nullable NSString *)sourceFolderOfFramework:(NSString *)name;
+
+/// Served by something of its own, not as its folder is (a build of it, with
+/// a server's API on the same origin), as its settings say, in
+/// vscode-js-debug's terms ("cappuccino": { "url", "serve", "pathMapping" }):
+/// the page's URL there; nil: the debugger serves its folder.
+@property (nonatomic, readonly, copy, nullable) NSString *servedURL;
+/// What serves it ("serve": a program and its arguments, run in its folder;
+/// a program without a folder is looked for as a toolchain's tools are);
+/// nil: nothing need start, it is served already.
+@property (nonatomic, readonly, copy, nullable) NSArray<NSString *> *serveCommand;
+/// The command line that builds it, run in its folder ("build"); nil: its
+/// toolchain's.
+@property (nonatomic, readonly, copy, nullable) NSString *buildCommandLine;
+/// Where the files it is served from are: each URL path ("/desk/OFKit/") or
+/// URL to the folder whose files it serves (absolute; from the project's
+/// when relative), the servedURL's own folder to the project's unless
+/// "pathMapping" names it.
+@property (nonatomic, readonly, copy) NSDictionary<NSString *, NSString *> *pathMapping;
 
 /// The file an @import names, from @a file (nil: from the folder): a local
 /// one ("File.j") beside the importing file, a framework's

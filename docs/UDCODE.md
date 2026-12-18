@@ -128,6 +128,37 @@ folder):
 UDCode runs a page through `+[UDDebugger programAtPath:]`, which the
 extension's debugger answers with the page itself.
 
+### Applications beside a server
+
+A folder that is no Cappuccino project itself, with applications in its
+folders (three deep: a server's web applications in `Web/Desk` and
+`Web/Shop`, say), has a scheme for each, named as it is, beside the
+folder's other build systems' (an Xcode project's, a GNUmakefile's). Its
+commands run in its folder, and Run opens its page. Debugging the server
+and a page at once is UDCode's Add: run one scheme, then the other.
+
+Such an application is often served by something of its own: a build of
+it, with the server's API on the same origin. Its own
+`.udcode/settings.json` says so, in vscode-js-debug's terms (paths from its
+folder):
+
+    { "cappuccino": {
+        "build": "make -C ../.. web",
+        "serve": [ "node", "../serve.js", "../../Build/web", "8080" ],
+        "url": "http://127.0.0.1:8080/desk/",
+        "pathMapping": { "/desk/OFKit/": "../OFKit" } } }
+
+- `build`: the command line Build runs (in its folder); else its
+  toolchain's.
+- `url`: the page the launch opens, in place of serving the folder.
+- `serve`: what serves it, a program and its arguments, run in its folder
+  and stopped with the session; started only when nothing answers at the
+  URL yet. Without it, the URL must be served already.
+- `pathMapping`: where the files of the URL paths are (a path of the URL's
+  origin, or a whole URL, to a folder). The URL's own folder is the
+  project's. A script served from no folder here (one the build made) is
+  shown from its source map's text, as a framework's is.
+
 ## New projects and classes
 
 The Editor menu has the extension's commands:

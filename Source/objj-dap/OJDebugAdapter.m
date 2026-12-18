@@ -131,48 +131,80 @@
         if (project) folder = program.stringByDeletingLastPathComponent;
     }
     OJToolchain *toolchain = project ? [OJToolchain toolchainForProject:project] : nil;
-    uint16_t port = [arguments[@"port"] respondsToSelector:@selector(integerValue)] ? (uint16_t)[arguments[@"port"] integerValue] : 0;
-    if (!port) port = OJFreeLocalPort();
-    NSArray<NSString *> *serve = port ? [toolchain serveCommandForProject:project port:port] : nil;
-    // the page: the program, when it is one of the folder's; else the project's
-    NSString *page = program.length && [program hasPrefix:[folder stringByAppendingString:@"/"]] ? [program substringFromIndex:folder.length + 1]
-                   : program.length && !program.isAbsolutePath ? program : project.debugPage;
-    NSString *problem = !project ? [NSString stringWithFormat:@"%@ is no Cappuccino project.", folder ?: @"(no folder)"]
-                      : !toolchain ? @"No Cappuccino toolchain that builds or serves this project is installed."
-                      : !serve ? [NSString stringWithFormat:@"%@ has nothing that serves a project's folder.", [[toolchain class] displayName]]
-                      : !page ? @"The project has no page to open (index-debug.html, index.html)." : nil;
+    // served by something of its own (its settings' url), or its folder by its toolchain
+    NSString *served = project.servedURL;
+    NSURL *servedURL = served ? [NSURL URLWithString:served] : nil;
+    uint16_t port = 0;
+    NSArray<NSString *> *serve = nil;
+    NSString *page = nil, *problem = nil;
+    if (servedURL) {
+        port = servedURL.port ? servedURL.port.unsignedShortValue : [servedURL.scheme isEqualToString:@"https"] ? 443 : 80;
+        serve = [self commandServing:project toolchain:toolchain problem:&problem];
+        if (!servedURL.host) problem = [NSString stringWithFormat:@"%@ is no URL to open.", served];
+    } else {
+        port = [arguments[@"port"] respondsToSelector:@selector(integerValue)] ? (uint16_t)[arguments[@"port"] integerValue] : 0;
+        if (!port) port = OJFreeLocalPort();
+        serve = port ? [toolchain serveCommandForProject:project port:port] : nil;
+        // the page: the program, when it is one of the folder's; else the project's
+        page = program.length && [program hasPrefix:[folder stringByAppendingString:@"/"]] ? [program substringFromIndex:folder.length + 1]
+             : program.length && !program.isAbsolutePath ? program : project.debugPage;
+    }
+    if (!project) {
+        problem = [NSString stringWithFormat:@"%@ is no Cappuccino project.", folder ?: @"(no folder)"];
+    } else if (!problem && !servedURL) {
+        problem = !toolchain ? @"No Cappuccino toolchain that builds or serves this project is installed."
+                : !serve ? [NSString stringWithFormat:@"%@ has nothing that serves a project's folder.", [[toolchain class] displayName]]
+                : !page ? @"The project has no page to open (index-debug.html, index.html)." : nil;
+    }
     if (problem) {
         [request failWithMessage:problem];
         return;
     }
     _folder = [project.folderURL.path copy];
-    _baseURL = [NSString stringWithFormat:@"http://127.0.0.1:%d/", port];
+    if (servedURL) {
+        _pageURL = [served copy];
+        NSString *bare = [served componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]].firstObject;
+        _baseURL = [bare substringToIndex:[bare rangeOfString:@"/" options:NSBackwardsSearch].location + 1];
+    } else {
+        _baseURL = [NSString stringWithFormat:@"http://127.0.0.1:%d/", port];
+    }
     _files = [[OJSourceFiles alloc] initWithProject:project baseURL:_baseURL keptFolder:nil];
-    _server = [[NSTask alloc] init];
-    _server.launchPath = serve.firstObject;
-    _server.arguments = [serve subarrayWithRange:NSMakeRange(1, serve.count - 1)];
-    _server.currentDirectoryPath = _folder;
-    _server.standardInput = [NSFileHandle fileHandleWithNullDevice];
-    _server.standardOutput = [NSFileHandle fileHandleWithNullDevice];
-    _server.standardError = [NSFileHandle fileHandleWithNullDevice];
-    BOOL serving = NO;
-    @try {
-        [_server launch];
-        for (int i = 0; i < 100 && !serving && _server.isRunning; i++) {
-            serving = OJLocalPortAccepts(port);
-            if (!serving) [NSThread sleepForTimeInterval:0.1];
+    // what serves it already is used as it is
+    BOOL local = !servedURL || [@[ @"127.0.0.1", @"localhost", @"::1" ] containsObject:servedURL.host.lowercaseString];
+    BOOL serving = servedURL && (!local || OJLocalPortAccepts(port));
+    if (!serving && serve) {
+        _server = [[NSTask alloc] init];
+        _server.launchPath = serve.firstObject;
+        _server.arguments = [serve subarrayWithRange:NSMakeRange(1, serve.count - 1)];
+        _server.currentDirectoryPath = _folder;
+        _server.standardInput = [NSFileHandle fileHandleWithNullDevice];
+        _server.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        _server.standardError = [NSFileHandle fileHandleWithNullDevice];
+        @try {
+            [_server launch];
+            for (int i = 0; i < 100 && !serving && _server.isRunning; i++) {
+                serving = OJLocalPortAccepts(port);
+                if (!serving) [NSThread sleepForTimeInterval:0.1];
+            }
+        } @catch (NSException *exception) {
         }
-    } @catch (NSException *exception) {
     }
     if (!serving) {
         [self end];
-        [request failWithMessage:[NSString stringWithFormat:@"%@ did not start serving %@.", serve.firstObject.lastPathComponent, _folder]];
+        [request failWithMessage:!serve ? [NSString stringWithFormat:@"Nothing serves %@: start what serves it, or name it in the project's "
+                                                                      @".udcode/settings.json (\"cappuccino\": { \"serve\": [ … ] }).", served]
+                                         : [NSString stringWithFormat:@"%@ did not start serving %@.", serve.firstObject.lastPathComponent,
+                                                                      served ?: _folder]];
         return;
     }
-    NSMutableCharacterSet *plain = [NSMutableCharacterSet alphanumericCharacterSet];
-    [plain addCharactersInString:@"-._~/?=&#"];
-    _pageURL = [_baseURL stringByAppendingString:[page stringByAddingPercentEncodingWithAllowedCharacters:plain]];
-    [self say:[NSString stringWithFormat:@"Serving %@ at %@", _folder, _baseURL] category:@"console"];
+    if (!servedURL) {
+        NSMutableCharacterSet *plain = [NSMutableCharacterSet alphanumericCharacterSet];
+        [plain addCharactersInString:@"-._~/?=&#"];
+        _pageURL = [_baseURL stringByAppendingString:[page stringByAddingPercentEncodingWithAllowedCharacters:plain]];
+        [self say:[NSString stringWithFormat:@"Serving %@ at %@", _folder, _baseURL] category:@"console"];
+    } else {
+        [self say:[NSString stringWithFormat:@"Opening %@, served from %@", _pageURL, _folder] category:@"console"];
+    }
 
     if ([arguments[@"noDebug"] boolValue]) {
         // run alone: the page in the user's own browser
@@ -223,6 +255,26 @@
             [request respondWithBody:nil];
             [weak.connection sendEvent:@"initialized" body:nil];
         }];
+}
+
+/// What its settings say serves @a project ("serve"), its program found: a
+/// path from its folder, or a name looked for as the toolchain's tools are.
+/// nil: they name none, or (@a problem says) it was not found.
+- (NSArray<NSString *> *)commandServing:(OJProject *)project toolchain:(OJToolchain *)toolchain problem:(NSString **)problem {
+    NSArray<NSString *> *serve = project.serveCommand;
+    if (!serve) return nil;
+    NSString *program = serve.firstObject, *found = nil;
+    if ([program rangeOfString:@"/"].location != NSNotFound || [program rangeOfString:@"\\"].location != NSNotFound) {
+        found = program.isAbsolutePath ? program : [project.folderURL.path stringByAppendingPathComponent:program].stringByStandardizingPath;
+        if (![[NSFileManager defaultManager] isExecutableFileAtPath:found]) found = nil;
+    } else {
+        found = [toolchain ?: [OJToolchain installedToolchain] pathOfTool:program forProject:project];
+    }
+    if (!found) {
+        *problem = [NSString stringWithFormat:@"%@, which the project's settings say serves it, wasn't found.", program];
+        return nil;
+    }
+    return [@[ found ] arrayByAddingObjectsFromArray:[serve subarrayWithRange:NSMakeRange(1, serve.count - 1)]];
 }
 
 + (NSString *)flagsScript {

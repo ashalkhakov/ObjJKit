@@ -7,10 +7,16 @@
 #import "OJSourceMap.h"
 #import <ObjJKit/ObjJKit.h>
 
+static NSInteger OJLongerPrefixFirst(NSArray<NSString *> *a, NSArray<NSString *> *b, void *context) {
+    NSUInteger one = [a[0] length], other = [b[0] length];
+    return one > other ? NSOrderedAscending : one < other ? NSOrderedDescending : NSOrderedSame;
+}
+
 @implementation OJSourceFiles {
     OJProject *_project;
     NSString *_folder;
     NSString *_baseURL;
+    NSArray<NSArray<NSString *> *> *_mapping;              // URL prefix, folder: the longest first
     NSMutableDictionary<NSString *, NSString *> *_files;    // a script's source's file, once looked for
     NSMutableSet<NSString *> *_kept;                        // those of them that are copies
 }
@@ -20,6 +26,18 @@
     _project = project;
     _folder = [project.folderURL.path copy];
     _baseURL = [baseURL copy];
+    NSURL *base = [NSURL URLWithString:baseURL];
+    NSString *origin = base.host ? [NSString stringWithFormat:@"%@://%@%@", base.scheme, base.host,
+                                    base.port ? [NSString stringWithFormat:@":%@", base.port] : @""] : @"";
+    NSMutableArray<NSArray<NSString *> *> *mapping = [NSMutableArray array];
+    NSDictionary<NSString *, NSString *> *paths = project.pathMapping;
+    for (NSString *key in paths) {
+        NSString *prefix = [key rangeOfString:@"://"].location != NSNotFound ? key : [origin stringByAppendingString:key];
+        if (![prefix hasSuffix:@"/"]) prefix = [prefix stringByAppendingString:@"/"];
+        [mapping addObject:@[ prefix, paths[key] ]];
+    }
+    [mapping sortUsingFunction:OJLongerPrefixFirst context:NULL];
+    _mapping = mapping;
     _files = [NSMutableDictionary dictionary];
     _kept = [NSMutableSet set];
     if (!keptFolder) {
@@ -34,12 +52,22 @@
 }
 
 - (NSString *)pathOfURL:(NSString *)URL {
-    if (![URL hasPrefix:_baseURL]) return nil;
-    NSString *inside = [URL substringFromIndex:_baseURL.length];
+    for (NSArray<NSString *> *mapped in _mapping) {
+        NSString *path = [self pathOfURL:URL under:mapped[0] in:mapped[1]];
+        if (path) return path;
+    }
+    return [self pathOfURL:URL under:_baseURL in:_folder];
+}
+
+/// The file in @a folder that @a URL is, served under @a prefix.
+- (NSString *)pathOfURL:(NSString *)URL under:(NSString *)prefix in:(NSString *)folder {
+    if (![URL hasPrefix:prefix]) return nil;
+    NSString *inside = [URL substringFromIndex:prefix.length];
     NSRange end = [inside rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]];
     if (end.location != NSNotFound) inside = [inside substringToIndex:end.location];
-    NSString *path = [_folder stringByAppendingPathComponent:inside.stringByRemovingPercentEncoding ?: inside];
-    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+    NSString *path = [folder stringByAppendingPathComponent:inside.stringByRemovingPercentEncoding ?: inside];
+    BOOL directory = NO;
+    return [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&directory] && !directory ? path : nil;
 }
 
 - (NSString *)frameworkOfScriptURL:(NSString *)scriptURL file:(NSString **)file {

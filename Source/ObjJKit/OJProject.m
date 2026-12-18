@@ -200,6 +200,78 @@
     return path.stringByStandardizingPath;
 }
 
++ (NSArray<OJProject *> *)projectsInFolderURL:(NSURL *)folder {
+    OJProject *itself = [self projectAtURL:folder];
+    if (itself) return @[ itself ];
+    NSMutableArray<OJProject *> *found = [NSMutableArray array];
+    [self addProjectsInFolder:folder.path depth:3 to:found];
+    [found sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"folderURL.path" ascending:YES] ]];
+    return found;
+}
+
++ (void)addProjectsInFolder:(NSString *)folder depth:(NSUInteger)depth to:(NSMutableArray<OJProject *> *)found {
+    if (!depth) return;
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSSet *skipped = [NSSet setWithObjects:@"node_modules", @"Build", @"build", @"Frameworks", nil];
+    for (NSString *name in [files contentsOfDirectoryAtPath:folder error:NULL]) {
+        if ([name hasPrefix:@"."] || [skipped containsObject:name]) continue;
+        NSString *path = [folder stringByAppendingPathComponent:name];
+        BOOL directory = NO;
+        if (![files fileExistsAtPath:path isDirectory:&directory] || !directory) continue;
+        OJProject *project = [self projectAtURL:[NSURL fileURLWithPath:path isDirectory:YES]];
+        if (project) [found addObject:project];
+        else [self addProjectsInFolder:path depth:depth - 1 to:found];
+    }
+}
+
+- (NSDictionary *)cappuccinoSettings {
+    id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
+    return [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino : @{};
+}
+
+/// @a path from the project's folder, standardized.
+- (NSString *)absolutePath:(NSString *)path {
+    path = [path stringByExpandingTildeInPath];
+    if (!path.isAbsolutePath) path = [_folder stringByAppendingPathComponent:path];
+    return path.stringByStandardizingPath;
+}
+
+- (NSString *)servedURL {
+    id url = self.cappuccinoSettings[@"url"];
+    return [url isKindOfClass:[NSString class]] && [url length] ? url : nil;
+}
+
+- (NSArray<NSString *> *)serveCommand {
+    id serve = self.cappuccinoSettings[@"serve"];
+    if (![serve isKindOfClass:[NSArray class]] || ![serve count]) return nil;
+    for (id each in serve) if (![each isKindOfClass:[NSString class]]) return nil;
+    return serve;
+}
+
+- (NSString *)buildCommandLine {
+    id build = self.cappuccinoSettings[@"build"];
+    return [build isKindOfClass:[NSString class]] && [build length] ? build : nil;
+}
+
+- (NSDictionary<NSString *, NSString *> *)pathMapping {
+    NSMutableDictionary<NSString *, NSString *> *mapping = [NSMutableDictionary dictionary];
+    NSURL *served = self.servedURL ? [NSURL URLWithString:self.servedURL] : nil;
+    NSString *own = served.path.length ? served.path : nil;
+    if (own && ![own hasSuffix:@"/"]) own = [own.stringByDeletingLastPathComponent stringByAppendingString:@"/"];
+    if ([own isEqualToString:@"//"]) own = @"/";
+    if (own) mapping[own] = _folder;
+    id named = self.cappuccinoSettings[@"pathMapping"];
+    if ([named isKindOfClass:[NSDictionary class]]) {
+        for (id key in named) {
+            id folder = named[key];
+            if ([key isKindOfClass:[NSString class]] && [folder isKindOfClass:[NSString class]] && [folder length]) {
+                mapping[key] = [self absolutePath:folder];
+            }
+        }
+    }
+    return mapping;
+}
+
 - (NSString *)browserPath {
     id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
     id path = [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino[@"browser"] : nil;

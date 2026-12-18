@@ -3,7 +3,9 @@
 //  ObjJKitTests
 //
 //  objj-dap: a script's source map, the browsers found, and a session
-//  with a real browser where one (and node) is installed.
+//  with a real browser where one (and node) is installed: of a folder it
+//  serves, and of a page a server of the project's settings serves, its
+//  URLs mapped back to the project's files.
 //
 
 #import <XCTest/XCTest.h>
@@ -325,6 +327,91 @@
     XCTAssertEqualObjects([said valueForKeyPath:@"body.output"], @"total 3\n");
     [self answerOf:@"disconnect" arguments:nil];
     [self event:@"terminated"];
+}
+
+- (void)testAServedSourceIsTheFileItsPathMappingSays {
+    NSString *desk = [self.folder stringByAppendingPathComponent:@"Web/Desk"], *kit = [self.folder stringByAppendingPathComponent:@"Web/OFKit"];
+    OJWrite(@"{ CPBundleName = Desk; }", [desk stringByAppendingPathComponent:@"Info.plist"]);
+    OJWrite(@"", [desk stringByAppendingPathComponent:@"main.j"]);
+    OJWrite(@"", [desk stringByAppendingPathComponent:@"AppController.j"]);
+    OJWrite(@"", [kit stringByAppendingPathComponent:@"OFForm.j"]);
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://127.0.0.1:8080/desk/\", \"pathMapping\": { \"/desk/OFKit/\": \"../OFKit\" } } }",
+            [desk stringByAppendingPathComponent:@".udcode/settings.json"]);
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:desk]];
+    OJSourceFiles *files = [[OJSourceFiles alloc] initWithProject:project baseURL:@"http://127.0.0.1:8080/desk/"
+                                                       keptFolder:[self.folder stringByAppendingPathComponent:@"Kept"]];
+    XCTAssertTrue([OJSourceFiles isFile:[files pathOfURL:@"http://127.0.0.1:8080/desk/AppController.j"]
+                                theFile:[desk stringByAppendingPathComponent:@"AppController.j"]]);
+    XCTAssertTrue([OJSourceFiles isFile:[files pathOfURL:@"http://127.0.0.1:8080/desk/OFKit/OFForm.j?2"]
+                                theFile:[kit stringByAppendingPathComponent:@"OFForm.j"]], @"the longest mapping");
+    XCTAssertNil([files pathOfURL:@"http://127.0.0.1:8080/desk/Classes/Model/Order.j"], @"made by the build: in no folder here");
+    XCTAssertNil([files pathOfURL:@"http://127.0.0.1:8080/shop/AppController.j"]);
+    XCTAssertNil([files pathOfURL:@"http://127.0.0.1:8080/desk/OFKit/"], @"a folder is no file");
+}
+
+- (void)testALaunchOfAPageNothingServesSaysSo {
+    OJWrite(@"{ CPBundleName = Desk; }", [self.folder stringByAppendingPathComponent:@"Info.plist"]);
+    OJWrite(@"", [self.folder stringByAppendingPathComponent:@"main.j"]);
+    OJWrite(@"<html></html>", [self.folder stringByAppendingPathComponent:@"index.html"]);
+    uint16_t port = OJFreeLocalPort();
+    NSString *url = [NSString stringWithFormat:@"http://127.0.0.1:%d/desk/", port];
+    OJWrite([NSString stringWithFormat:@"{ \"cappuccino\": { \"url\": \"%@\" } }", url],
+            [self.folder stringByAppendingPathComponent:@".udcode/settings.json"]);
+    [self startAdapter];
+    [self send:@"initialize" arguments:@{ @"adapterID": @"objj" }];
+    [self send:@"launch" arguments:@{ @"program": [self.folder stringByAppendingPathComponent:@"index.html"], @"cwd": self.folder }];
+    NSDictionary *response = [self messageThat:^BOOL(NSDictionary *message) { return [message[@"command"] isEqual:@"launch"]; }];
+    XCTAssertEqualObjects(response[@"success"], @NO);
+    NSString *nothing = [NSString stringWithFormat:@"Nothing serves %@", url];
+    XCTAssertTrue([response[@"message"] hasPrefix:nothing], @"%@", response[@"message"]);
+
+    OJWrite([NSString stringWithFormat:@"{ \"cappuccino\": { \"url\": \"%@\", \"serve\": [ \"no-such-server\" ] } }", url],
+            [self.folder stringByAppendingPathComponent:@".udcode/settings.json"]);
+    [self send:@"launch" arguments:@{ @"program": [self.folder stringByAppendingPathComponent:@"index.html"], @"cwd": self.folder }];
+    response = [self messageThat:^BOOL(NSDictionary *message) { return [message[@"command"] isEqual:@"launch"]; }];
+    XCTAssertEqualObjects(response[@"message"], @"no-such-server, which the project's settings say serves it, wasn't found.");
+}
+
+/// The project in App/ of a folder a server of its own serves (node, as
+/// the settings name it), its page at /App/: a breakpoint in its file stops.
+- (void)testASessionOfAServedPageStopsAtABreakpointOfItsFile {
+    NSString *top = self.folder;
+    self.folder = [top stringByAppendingPathComponent:@"App"];
+    [self writeProject];
+    NSString *page = [NSString stringWithContentsOfFile:[self.folder stringByAppendingPathComponent:@"index.html"] encoding:NSUTF8StringEncoding error:NULL];
+    page = [page stringByReplacingOccurrencesOfString:@"location.origin + '/'" withString:@"location.origin + '/App/'"];
+    page = [page stringByReplacingOccurrencesOfString:@"location.origin + '/App.js" withString:@"location.origin + '/App/App.js"];
+    OJWrite(page, [self.folder stringByAppendingPathComponent:@"index.html"]);
+    OJWrite(@"var http = require('http'), fs = require('fs'), path = require('path');\n"
+            @"http.createServer(function (q, r) { fs.readFile(path.join('..', decodeURIComponent(q.url.split('?')[0])), function (e, d) {"
+            @" if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200); r.end(d); } }); }).listen(+process.argv[2], '127.0.0.1');\n",
+            [top stringByAppendingPathComponent:@"serve.js"]);
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
+    NSString *node = [[OJToolchain installedToolchain] pathOfTool:@"node" forProject:project];
+    if (!node || ![OJBrowser installedPaths].count) {
+        NSLog(@"No node or no browser here: the session with a browser is not run.");
+        self.folder = top;
+        return;
+    }
+    uint16_t port = OJFreeLocalPort();
+    NSDictionary *settings = @{ @"cappuccino": @{ @"url": [NSString stringWithFormat:@"http://127.0.0.1:%d/App/index.html", port],
+                                                  @"serve": @[ @"node", @"../serve.js", [NSString stringWithFormat:@"%d", port] ] } };
+    OJWrite(@"", [self.folder stringByAppendingPathComponent:@".udcode/settings.json"]);
+    [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL]
+        writeToFile:[self.folder stringByAppendingPathComponent:@".udcode/settings.json"] atomically:YES];
+    [self startAdapter];
+    [self answerOf:@"initialize" arguments:@{ @"adapterID": @"objj" }];
+    NSString *file = [self.folder stringByAppendingPathComponent:@"App.j"];
+    [self answerOf:@"launch" arguments:@{ @"program": [self.folder stringByAppendingPathComponent:@"index.html"], @"cwd": self.folder }];
+    [self event:@"initialized"];
+    NSArray *set = [self answerOf:@"setBreakpoints" arguments:@{ @"source": @{ @"path": file }, @"breakpoints": @[ @{ @"line": @3 } ] }][@"breakpoints"];
+    [self answerOf:@"configurationDone" arguments:nil];
+    XCTAssertEqualObjects([self event:@"breakpoint"][@"breakpoint"], (@{ @"id": set.firstObject[@"id"], @"verified": @YES, @"line": @3 }));
+    XCTAssertEqualObjects([self event:@"stopped"][@"reason"], @"breakpoint");
+    NSArray *frames = [self answerOf:@"stackTrace" arguments:@{ @"threadId": @1 }][@"stackFrames"];
+    XCTAssertEqualObjects([frames.firstObject valueForKeyPath:@"source.path"], file);
+    XCTAssertEqualObjects(frames.firstObject[@"line"], @3);
+    self.folder = top;
 }
 
 @end

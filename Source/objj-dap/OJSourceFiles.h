@@ -17,14 +17,17 @@ NS_ASSUME_NONNULL_BEGIN
 @interface OJSourceFiles : NSObject
 
 /// The files of @a project's scripts, its folder served at @a baseURL
-/// ("http://127.0.0.1:8000/"). @a keptFolder: where the copies are kept;
-/// nil: the project's own folder of the user's caches.
+/// ("http://127.0.0.1:8000/"), or where its pathMapping says, when it is
+/// served by something of its own (a URL path of @a baseURL's origin, or a
+/// URL, to a folder). @a keptFolder: where the copies are kept; nil: the
+/// project's own folder of the user's caches.
 - (instancetype)initWithProject:(OJProject *)project baseURL:(NSString *)baseURL keptFolder:(nullable NSString *)keptFolder;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (nonatomic, readonly, copy) NSString *keptFolder;
 
-/// The project's file a URL of the served folder is; nil: no file of it.
+/// The file a served URL is: the longest of the path mapping's that it is
+/// in, else the served folder's; nil: no file of them.
 - (nullable NSString *)pathOfURL:(NSString *)URL;
 
 /// The framework the script at @a scriptURL is of, and its file's name

@@ -82,9 +82,13 @@ There are four parts:
   (`Frameworks`, `Frameworks/Debug`, `package.json`'s `objj-frameworks`);
   its source files and its test files (`…Test.j` in `Test` or `Tests`);
   the toolchain its settings name, and the folders they say frameworks'
-  sources are in.
+  sources are in; when something of its own serves it, the URL it is
+  served at, what serves it, what builds it and which URL paths serve
+  which folders (`servedURL`, `serveCommand`, `buildCommandLine`,
+  `pathMapping`).
 - **Decides:** whether a folder is a Cappuccino project (`+projectAtURL:`
-  answers nil for any other); which kind it is (application, framework);
+  answers nil for any other), and which projects a folder has (itself, else
+  those in its folders: `+projectsInFolderURL:`); which kind it is (application, framework);
   which file an `@import` names, local (`"File.j"`) or a framework's
   (`<AppKit/CPView.j>`); where a new class's file goes (beside its main
   file; a test case with its tests) and what it imports; what its
@@ -237,8 +241,9 @@ There are four parts:
   file with no source map); which of the browser's pauses are the user's (a breakpoint,
   a step, an exception) and which are passed over.
 - **Does:** on launch starts what serves the folder (the toolchain's
-  command) and opens the page: in a browser it debugs, or (noDebug) in
-  the user's own. Answers DAP requests (breakpoints, continue and step,
+  command), or for a project served by something of its own, what its
+  settings say serves it unless it is served already, and opens the page:
+  in a browser it debugs, or (noDebug) in the user's own. Answers DAP requests (breakpoints, continue and step,
   stack, scopes, variables, evaluate, disconnect) by asking the browser,
   and turns the browser's events into DAP's. Sets a file's breakpoints in
   its script before the script runs, and makes a step one of a source
@@ -264,11 +269,12 @@ There are four parts:
 
 ### OJSourceFiles — service provider
 
-- **Knows:** the served folder and its URL, and where it keeps the copies
-  of sources that are on no disk here.
-- **Decides:** which framework a script is of, and which file a source of
-  its map is: the project's own, the framework's (the folder the settings
-  name, the one it was built from), else a copy of its text.
+- **Knows:** the served folder and its URL, the project's path mapping,
+  and where it keeps the copies of sources that are on no disk here.
+- **Decides:** which file a served URL is (the longest mapping it is in,
+  else the served folder's); which framework a script is of, and which file
+  a source of its map is: the project's own, the framework's (the folder
+  the settings name, the one it was built from), else a copy of its text.
 - **Does:** writes that copy, for reading only, when the source is shown.
 - **Collaborates with:** `OJProject` (the settings), `OJSourceMap` (a
   source's text).
@@ -295,9 +301,11 @@ from any); each says whether it can be chosen there.
 
 ### OJUBuildSystem — interfacer (UDBuildSystem)
 
-- **Does:** says whether it builds a folder (`OJProject` says), and gives
-  UDCode the toolchain's build and clean commands, what Run starts, and its
-  test runners. Reads the build's lines with the toolchain's
+- **Does:** says whether it builds a folder (`OJProject` says: a project,
+  or one with projects in its folders), and gives UDCode the toolchain's
+  build and clean commands, what Run starts, and its test runners; for a
+  folder that is no project, a scheme for each application in its folders,
+  its commands run in its folder. Reads the build's lines with the toolchain's
   `OJBuildOutput`.
 - **Collaborates with:** `OJProject`, `OJToolchain`.
 

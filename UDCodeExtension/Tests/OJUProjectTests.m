@@ -3,7 +3,8 @@
 //  ObjectiveJTests
 //
 //  A Cappuccino project as UDCode has it: its build system's commands and
-//  issues, and its tests in the catalog.
+//  issues, and its tests in the catalog; a folder's applications in its
+//  folders (a server's web applications), a scheme each.
 //
 
 #import <XCTest/XCTest.h>
@@ -162,6 +163,37 @@
     XCTAssertEqual(passes.status, UDTestStatusPassed);
     XCTAssertEqual(fails.status, UDTestStatusFailed);
     XCTAssertEqual(one.status, UDTestStatusNotRun, @"its suite did not run");
+}
+
+- (void)testTheApplicationsInAFoldersFoldersAreItsSchemes {
+    NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *saved = self.folder;
+    self.folder = server;
+    [self write:@"server: tool.make\n" to:@"GNUmakefile"];
+    [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
+    [self write:@"" to:@"Web/Desk/main.j"];
+    [self write:@"<html></html>" to:@"Web/Desk/index.html"];
+    [self write:@"{ \"cappuccino\": { \"url\": \"http://127.0.0.1:8080/desk/\", \"build\": \"make -C ../.. web\" } }"
+             to:@"Web/Desk/.udcode/settings.json"];
+    [self write:@"{ CPBundleName = Shop; }" to:@"Web/Shop/Info.plist"];
+    [self write:@"" to:@"Web/Shop/main.j"];
+    [self write:@"<html></html>" to:@"Web/Shop/index.html"];
+    [self write:@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }" to:@"Web/Kit/Info.plist"];
+    [self write:@"" to:@"Web/Kit/Jakefile"];
+    UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:server]];
+    XCTAssertTrue([OJUBuildSystem buildsProject:project]);
+    OJUBuildSystem *build = [[OJUBuildSystem alloc] initWithProject:project];
+    XCTAssertNil(build.cappuccinoProject, @"the folder is none itself");
+    NSArray<UDScheme *> *schemes = build.schemes;
+    XCTAssertEqualObjects([schemes valueForKey:@"name"], (@[ @"Desk", @"Shop" ]), @"its applications, not a framework");
+    UDScheme *desk = schemes[0];
+    XCTAssertEqualObjects(desk.identifier, @"Cappuccino: Desk");
+    XCTAssertEqualObjects(desk.settings[@"build"], @"cd Web/Desk && make -C ../.. web", @"its settings' build, in its folder");
+    XCTAssertEqualObjects(desk.settings[@"run"], (@{ @"program": @"Web/Desk/index.html", @"directory": @"Web/Desk" }));
+    XCTAssertEqualObjects(desk.settings[@"debugger"], @"objj");
+    XCTAssertEqualObjects(desk.program, @"Web/Desk/index.html");
+    [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+    self.folder = saved;
 }
 
 @end
