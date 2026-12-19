@@ -11,8 +11,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// A port of this machine nothing listens on now; 0: none could be had.
-extern uint16_t OJFreeLocalPort(void);
 /// Whether something accepts connections on @a port of this machine.
 extern BOOL OJLocalPortAccepts(uint16_t port);
 

@@ -63,6 +63,21 @@
     XCTAssertEqualObjects(framework.debugPage, @"index.html");
 }
 
+- (void)testAFrameworksCheckoutIsOneByTheInfoPlistItsJakefileNames {
+    NSFileManager *files = [NSFileManager defaultManager];
+    [files removeItemAtPath:[self path:@"Info.plist"] error:NULL];
+    [files removeItemAtPath:[self path:@"main.j"] error:NULL];
+    XCTAssertNil([OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]]);
+    OJWrite(@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }", [self path:@"Kit/Info.plist"]);
+    OJWrite(@"framework (\"Kit\", function(task)\n{\n    task.setInfoPlistPath( \"Kit/Info.plist\" );\n});\n", [self path:@"Jakefile"]);
+    OJWrite(@"@import <OJUnit/OJTestCase.j>\n", [self path:@"Tests/KitTest.j"]);
+    OJProject *checkout = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
+    XCTAssertEqualObjects(checkout.name, @"Kit");
+    XCTAssertEqual(checkout.kind, OJProjectKindFramework);
+    XCTAssertEqualObjects(checkout.testFiles, (@[ [self path:@"Test/HelloTest.j"], [self path:@"Tests/KitTest.j"] ]));
+    XCTAssertEqualObjects([[OJProject projectsInFolderURL:[NSURL fileURLWithPath:self.folder]] valueForKeyPath:@"name"], @[ @"Kit" ]);
+}
+
 - (void)testItsSourcesAreItsOwn {
     OJWrite(@"// built\n", [self path:@"Build/Debug/Hello/Built.j"]);
     OJWrite(@"// a package's\n", [self path:@"node_modules/pkg/Pkg.j"]);
@@ -110,6 +125,50 @@
                           [self.folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"CoreData"]);
     XCTAssertNil([self.project sourceFolderOfFramework:@"Other"]);
     XCTAssertNil([self.project sourceFolderOfFramework:@"Foundation"]);
+}
+
+- (void)testTheProjectsOfAFolderAreItselfElseThoseInIt {
+    NSString *top = self.folder.stringByDeletingLastPathComponent;
+    XCTAssertEqualObjects([[OJProject projectsInFolderURL:[NSURL fileURLWithPath:self.folder]] valueForKeyPath:@"folderURL.path"],
+                          @[ self.project.folderURL.path ], @"a project is its own");
+    NSString *server = [top stringByAppendingPathComponent:@"Server"];
+    for (NSString *app in @[ @"Web/Shop", @"Web/Desk", @"Web/node_modules/Other", @"Web/.hidden/Other", @"Build/Desk", @"a/b/c/Deep" ]) {
+        NSString *folder = [server stringByAppendingPathComponent:app];
+        OJWrite(@"{ CPBundleName = App; }", [folder stringByAppendingPathComponent:@"Info.plist"]);
+        OJWrite(@"", [folder stringByAppendingPathComponent:@"main.j"]);
+    }
+    OJWrite(@"", [server stringByAppendingPathComponent:@"Web/OFKit/OFKit.j"]);
+    NSArray *found = [[OJProject projectsInFolderURL:[NSURL fileURLWithPath:server]] valueForKeyPath:@"folderURL.path.lastPathComponent"];
+    XCTAssertEqualObjects(found, (@[ @"Desk", @"Shop" ]), @"three deep, not a package's, a hidden one's or a build's");
+    XCTAssertEqualObjects([OJProject projectsInFolderURL:[NSURL fileURLWithPath:[server stringByAppendingPathComponent:@"Web/OFKit"]]], @[]);
+}
+
+- (void)testItsSettingsSayWhatServesIt {
+    XCTAssertNil(self.project.servedURL);
+    XCTAssertNil(self.project.serveCommand);
+    XCTAssertNil(self.project.buildCommandLine);
+    XCTAssertEqualObjects(self.project.pathMapping, @{});
+    NSDictionary *settings = @{ @"cappuccino": @{ @"url": @"http://127.0.0.1:8080/desk/index.html",
+                                                  @"serve": @[ @"node", @"../serve.js", @"8080" ],
+                                                  @"build": @"make -C .. web",
+                                                  @"pathMapping": @{ @"/desk/OFKit/": @"../OFKit", @"/bad/": @2 } } };
+    OJWrite(@"{}", [self path:@".udcode/settings.json"]);
+    [[NSJSONSerialization dataWithJSONObject:settings options:0 error:NULL] writeToFile:[self path:@".udcode/settings.json"] atomically:YES];
+    XCTAssertEqualObjects(self.project.servedURL, @"http://127.0.0.1:8080/desk/index.html");
+    XCTAssertEqualObjects(self.project.serveCommand, (@[ @"node", @"../serve.js", @"8080" ]));
+    XCTAssertEqualObjects(self.project.buildCommandLine, @"make -C .. web");
+    NSString *top = self.folder.stringByDeletingLastPathComponent;
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/desk/": self.project.folderURL.path,
+                                                         @"/desk/OFKit/": [top stringByAppendingPathComponent:@"OFKit"] }),
+                          @"the page's own folder is the project's");
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080/desk/\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/desk/": self.project.folderURL.path }), @"a folder's URL");
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080/desk/?from=/shop/\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/desk/": self.project.folderURL.path }), @"not its query");
+    OJWrite(@"{ \"cappuccino\": { \"url\": \"http://localhost:8080\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertEqualObjects(self.project.pathMapping, (@{ @"/": self.project.folderURL.path }), @"an origin");
+    OJWrite(@"{ \"cappuccino\": { \"serve\": \"node serve.js\" } }", [self path:@".udcode/settings.json"]);
+    XCTAssertNil(self.project.serveCommand, @"a program and its arguments, not a line");
 }
 
 @end

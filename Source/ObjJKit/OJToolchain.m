@@ -8,6 +8,46 @@
 #import "OJTemplate.h"
 #import "OJToolOutputPrivate.h"
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#endif
+
+uint16_t OJFreeLocalPort(void) {
+#if defined(_WIN32)
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return 0;
+    SOCKET listener = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener == INVALID_SOCKET) {
+        WSACleanup();
+        return 0;
+    }
+#else
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener < 0) return 0;
+#endif
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof address);
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t length = sizeof address;
+    uint16_t port = 0;
+    if (bind(listener, (struct sockaddr *)&address, sizeof address) == 0
+        && getsockname(listener, (struct sockaddr *)&address, &length) == 0) port = ntohs(address.sin_port);
+#if defined(_WIN32)
+    closesocket(listener);
+    WSACleanup();
+#else
+    close(listener);
+#endif
+    return port;
+}
+
 NSString *OJShellCommandLine(NSArray<NSString *> *command) {
     NSMutableCharacterSet *plain = [NSMutableCharacterSet alphanumericCharacterSet];
     [plain addCharactersInString:@"_-+=:,./@%"];
@@ -62,6 +102,7 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
 }
 
 + (OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders {
+    if (!project) return nil;
     NSString *named = project.toolchainName;
     OJToolchain *serving = nil;
     for (Class kind in [self classes]) {
@@ -221,6 +262,10 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
     return nil;
 }
 
+- (NSDictionary<NSString *, NSString *> *)testEnvironmentDebuggedAtPort:(uint16_t)port {
+    return nil;
+}
+
 - (NSArray<NSString *> *)testLibraryFoldersForProject:(OJProject *)project {
     return @[];
 }
@@ -350,6 +395,10 @@ static NSString *const OJNodeServer =
         }
     }
     return command.count > 1 ? command : nil;
+}
+
+- (NSDictionary<NSString *, NSString *> *)testEnvironmentDebuggedAtPort:(uint16_t)port {
+    return port ? @{ @"NODE_OPTIONS": [NSString stringWithFormat:@"--inspect-brk=127.0.0.1:%u", port] } : nil;
 }
 
 - (NSArray<NSString *> *)serveCommandForProject:(OJProject *)project port:(NSUInteger)port {

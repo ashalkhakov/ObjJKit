@@ -13,6 +13,7 @@
     NSString *_profile;
     OJWebSocket *_socket;
     NSString *_session;                 // the page's, which commands go to
+    uint16_t _inspectorPort;            // Node's: where its inspector listens
     NSInteger _lastID;
     NSMutableDictionary<NSNumber *, void (^)(NSDictionary *, NSString *)> *_waiting;
     BOOL _stopped;
@@ -94,6 +95,12 @@
     return self;
 }
 
+- (instancetype)initWithInspectorPort:(uint16_t)port queue:(dispatch_queue_t)queue {
+    if (!(self = [self initWithPath:@"node" queue:queue])) return nil;
+    _inspectorPort = port;
+    return self;
+}
+
 static NSError *OJBrowserError(NSString *said) {
     return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnknownError userInfo:@{ NSLocalizedDescriptionKey: said }];
 }
@@ -118,7 +125,27 @@ static NSError *OJBrowserError(NSString *said) {
     return nil;
 }
 
+/// Node's inspector: its one target's WebSocket, which /json/list names.
+- (BOOL)connectToInspector:(NSError **)error {
+    NSURL *list = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%u/json/list", _inspectorPort]];
+    NSData *data = [NSData dataWithContentsOfURL:list];
+    id targets = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+    NSString *address = [targets isKindOfClass:[NSArray class]] && [targets count] && [[targets firstObject] isKindOfClass:[NSDictionary class]]
+                      ? [targets firstObject][@"webSocketDebuggerUrl"] : nil;
+    NSURL *URL = [address isKindOfClass:[NSString class]] ? [NSURL URLWithString:address] : nil;
+    NSError *problem = nil;
+    if (URL.path.length) _socket = [OJWebSocket socketToLocalPort:_inspectorPort path:URL.path error:&problem];
+    if (!_socket) {
+        if (error) *error = problem ?: OJBrowserError([NSString stringWithFormat:@"Nothing on port %u is Node's inspector.", _inspectorPort]);
+        [self stop];
+        return NO;
+    }
+    [NSThread detachNewThreadSelector:@selector(readMessages:) toTarget:self withObject:_socket];
+    return YES;
+}
+
 - (BOOL)start:(NSError **)error {
+    if (_inspectorPort) return [self connectToInspector:error];
     NSFileManager *files = [NSFileManager defaultManager];
     _profile = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"objj-dap-" stringByAppendingString:[NSUUID UUID].UUIDString]];
     [files createDirectoryAtPath:_profile withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -211,7 +238,7 @@ static NSError *OJBrowserError(NSString *said) {
         if (!message[@"sessionId"]) [self didClose];
         return;
     }
-    if (![message[@"sessionId"] isEqual:_session] || ![method isKindOfClass:[NSString class]]) return;
+    if ((_session && ![message[@"sessionId"] isEqual:_session]) || ![method isKindOfClass:[NSString class]]) return;
     if (_eventHandler) _eventHandler(method, [message[@"params"] isKindOfClass:[NSDictionary class]] ? message[@"params"] : @{});
 }
 
@@ -229,7 +256,8 @@ static NSError *OJBrowserError(NSString *said) {
     }
     NSNumber *number = @(++_lastID);
     if (completion) _waiting[number] = [completion copy];
-    NSDictionary *message = @{ @"id": number, @"method": method, @"params": params ?: @{}, @"sessionId": _session };
+    NSMutableDictionary *message = [@{ @"id": number, @"method": method, @"params": params ?: @{} } mutableCopy];
+    if (_session) message[@"sessionId"] = _session;
     NSData *data = [NSJSONSerialization dataWithJSONObject:message options:0 error:NULL];
     if (![_socket sendText:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]] && completion) {
         [_waiting removeObjectForKey:number];
@@ -241,7 +269,7 @@ static NSError *OJBrowserError(NSString *said) {
     if (_stopped) return;
     _stopped = YES;
     // asked to close, so it leaves no crash to restore; then ended
-    if (_socket) {
+    if (_socket && _task) {
         NSData *data = [NSJSONSerialization dataWithJSONObject:@{ @"id": @(++_lastID), @"method": @"Browser.close" } options:0 error:NULL];
         [_socket sendText:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]];
     }

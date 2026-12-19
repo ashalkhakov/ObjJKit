@@ -27,6 +27,7 @@ LIBRARY_NAME = ObjJKit
 # functions are marked by OBJJKIT_EXPORT (OJDefines.h).
 ifneq ($(filter mingw% windows%,$(GNUSTEP_TARGET_OS)),)
 ObjJKit_CPPFLAGS += "-DOBJJKIT_EXPORT=__declspec(dllexport) extern"
+ObjJKit_LIBRARIES_DEPEND_UPON += -lws2_32
 endif
 
 ObjJKit_NEEDS_GUI = no

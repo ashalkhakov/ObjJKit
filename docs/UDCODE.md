@@ -45,7 +45,10 @@ Foundation and AppKit without their sources.
 ## A Cappuccino project
 
 A folder with Cappuccino's `Info.plist` (its keys are `CP…`) and a Jakefile
-or a `main.j` is a Cappuccino project (`OJProject`), and UDCode's build
+or a `main.j` is a Cappuccino project (`OJProject`). A framework's
+checkout is one too: its Jakefile names the `Info.plist` in the
+framework's folder (`setInfoPlistPath("CoreData/Info.plist")`), and its
+tests are in `Tests/` beside it. UDCode's build
 system for it is the extension's (`OJUBuildSystem`, "Cappuccino"). Its
 commands are its toolchain's (`OJToolchain`): the one
 `.udcode/settings.json` names,
@@ -62,8 +65,9 @@ packages' commands.
 | Debug › Build | `jake`, in the project's folder |
 | Debug › Clean | `jake clean` |
 | Issues | the compiler's errors and warnings (`ERROR line 18 in file:…`), each at its line and column. The extension reads jake's lines for UDCode (`-[UDBuildSystem readLine:inFolder:diagnostic:path:]`) |
-| Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources |
-| Running tests | `ojtest` with the files, or `File.j:testName` for single tests. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
+| Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources: the folder's project's, or, in a folder that is none (a server's), those of the projects in its folders |
+| Running tests | `ojtest` with the files, or `File.j:testName` for single tests, in each project's folder. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
+| Debugging tests | the same `ojtest` with `NODE_OPTIONS=--inspect-brk=127.0.0.1:<port>`: Node waits for objj-dap, which attaches to its inspector (VS Code's node attach), sets the breakpoints in each file's script before it runs, and lets go when the run ends |
 
 The project's own settings (`"build"`, `"clean"`, `"test"`) replace any of
 these, as in every UDCode project.
@@ -127,6 +131,43 @@ folder):
 
 UDCode runs a page through `+[UDDebugger programAtPath:]`, which the
 extension's debugger answers with the page itself.
+
+### Applications beside a server
+
+A folder that is no Cappuccino project itself, with applications in its
+folders (three deep: a server's web applications in `Web/Desk` and
+`Web/Shop`, say), has a scheme for each, named as it is, beside the
+folder's other build systems' (an Xcode project's, a GNUmakefile's). Its
+commands run in its folder, and Run opens its page. Debugging the server
+and a page at once is UDCode's Add: run one scheme, then the other.
+
+Such an application is often served by something of its own: a build of
+it, with the server's API on the same origin. Its own
+`.udcode/settings.json` says so, in vscode-js-debug's terms (paths from its
+folder):
+
+    { "cappuccino": {
+        "build": "make -C ../.. web",
+        "serve": [ "node", "../serve.js", "../../Build/Web", "8080" ],
+        "url": "http://localhost:8080/desk/",
+        "pathMapping": { "/desk/OFKit/": "../OFKit" } } }
+
+- `build`: the command line Build runs (in its folder); else its
+  toolchain's.
+- `url`: the page the launch opens, in place of serving the folder.
+- `serve`: what serves it, a program and its arguments, run in its folder
+  and stopped with the session; started only when nothing answers at the
+  URL yet. Without it, the URL must be served already.
+- `pathMapping`: where the files of the URL paths are (a path of the URL's
+  origin, or a whole URL, to a folder). The URL's own folder is the
+  project's. A script served from no folder here (one the build made) is
+  shown from its source map's text, as a framework's is.
+
+Debug › Edit Scheme… edits these as Xcode's scheme editor does: Run's
+Info is the page's `url`, and its Pre-actions hold `serve` as the one Run
+Script (a command line); a page takes no arguments, so there is no
+Arguments tab. Close writes them to the application's
+`.udcode/settings.json`, the rest of it kept.
 
 ## New projects and classes
 

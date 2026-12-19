@@ -20,19 +20,35 @@
     return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
 }
 
+- (NSDictionary *)cappuccinoInfoAt:(NSString *)name {
+    if (!name.length || name.isAbsolutePath) return nil;
+    NSData *data = [NSData dataWithContentsOfFile:[_folder stringByAppendingPathComponent:name]];
+    id info = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    if (![info isKindOfClass:[NSDictionary class]]) return nil;
+    for (NSString *key in info) {
+        if ([key hasPrefix:@"CP"]) return info;
+    }
+    return nil;
+}
+
+/// The Info.plist a Jakefile's framework or application task names (setInfoPlistPath("CoreData/Info.plist")).
+- (NSString *)infoPlistPathOfJakefile {
+    NSString *text = _jakefilePath ? [NSString stringWithContentsOfFile:_jakefilePath encoding:NSUTF8StringEncoding error:NULL] : nil;
+    if (!text) return nil;
+    NSRegularExpression *named = [NSRegularExpression regularExpressionWithPattern:@"setInfoPlistPath\\(\\s*[\"']([^\"']+)[\"']\\s*\\)" options:0 error:NULL];
+    NSTextCheckingResult *found = [named firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    return found ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
+}
+
 - (instancetype)initWithFolderURL:(NSURL *)folder {
     if (!(self = [super init])) return nil;
     // as it is named: what names its files elsewhere names them the same
     _folder = [folder.path copy];
     _folderURL = [NSURL fileURLWithPath:_folder isDirectory:YES];
-    NSData *data = [NSData dataWithContentsOfFile:[_folder stringByAppendingPathComponent:@"Info.plist"]];
-    id info = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
-    if (![info isKindOfClass:[NSDictionary class]]) return nil;
-    BOOL cappuccinos = NO;
-    for (NSString *key in info) cappuccinos = cappuccinos || [key hasPrefix:@"CP"];
-    if (!cappuccinos) return nil;
-    _info = info;
     _jakefilePath = [[self existing:@"Jakefile"] ?: [self existing:@"Jakefile.j"] copy];
+    NSDictionary *info = [self cappuccinoInfoAt:@"Info.plist"] ?: [self cappuccinoInfoAt:[self infoPlistPathOfJakefile]];
+    if (!info) return nil;
+    _info = info;
     _mainFilePath = [[self existing:@"main.j"] copy];
     if (!_jakefilePath && !_mainFilePath) return nil;
     return self;
@@ -198,6 +214,91 @@
     NSString *path = [folder stringByExpandingTildeInPath];
     if (!path.isAbsolutePath) path = [_folder stringByAppendingPathComponent:path];
     return path.stringByStandardizingPath;
+}
+
++ (NSArray<OJProject *> *)projectsInFolderURL:(NSURL *)folder {
+    OJProject *itself = [self projectAtURL:folder];
+    if (itself) return @[ itself ];
+    NSMutableArray<OJProject *> *found = [NSMutableArray array];
+    [self addProjectsInFolder:folder.path depth:3 to:found];
+    [found sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"folderURL.path" ascending:YES] ]];
+    return found;
+}
+
++ (void)addProjectsInFolder:(NSString *)folder depth:(NSUInteger)depth to:(NSMutableArray<OJProject *> *)found {
+    if (!depth) return;
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSSet *skipped = [NSSet setWithObjects:@"node_modules", @"Build", @"build", @"Frameworks", nil];
+    for (NSString *name in [files contentsOfDirectoryAtPath:folder error:NULL]) {
+        if ([name hasPrefix:@"."] || [skipped containsObject:name]) continue;
+        NSString *path = [folder stringByAppendingPathComponent:name];
+        BOOL directory = NO;
+        if (![files fileExistsAtPath:path isDirectory:&directory] || !directory) continue;
+        OJProject *project = [self projectAtURL:[NSURL fileURLWithPath:path isDirectory:YES]];
+        if (project) [found addObject:project];
+        else [self addProjectsInFolder:path depth:depth - 1 to:found];
+    }
+}
+
+- (NSDictionary *)cappuccinoSettings {
+    id cappuccino = [self JSONOfFile:@".udcode/settings.json"][@"cappuccino"];
+    return [cappuccino isKindOfClass:[NSDictionary class]] ? cappuccino : @{};
+}
+
+/// @a path from the project's folder, standardized.
+- (NSString *)absolutePath:(NSString *)path {
+    path = [path stringByExpandingTildeInPath];
+    if (!path.isAbsolutePath) path = [_folder stringByAppendingPathComponent:path];
+    return path.stringByStandardizingPath;
+}
+
+- (NSString *)servedURL {
+    id url = self.cappuccinoSettings[@"url"];
+    return [url isKindOfClass:[NSString class]] && [url length] ? url : nil;
+}
+
+- (NSArray<NSString *> *)serveCommand {
+    id serve = self.cappuccinoSettings[@"serve"];
+    if (![serve isKindOfClass:[NSArray class]] || ![serve count]) return nil;
+    for (id each in serve) if (![each isKindOfClass:[NSString class]]) return nil;
+    return serve;
+}
+
+- (NSString *)buildCommandLine {
+    id build = self.cappuccinoSettings[@"build"];
+    return [build isKindOfClass:[NSString class]] && [build length] ? build : nil;
+}
+
+/// The served URL's folder, as its text says it (Foundation's URL paths
+/// lose a trailing slash): /desk/ of …/desk/ and of …/desk/index.html.
+- (NSString *)servedFolderPath {
+    NSString *url = self.servedURL;
+    NSRange scheme = url ? [url rangeOfString:@"://"] : NSMakeRange(NSNotFound, 0);
+    if (scheme.location == NSNotFound) return nil;
+    NSUInteger start = NSMaxRange(scheme);
+    NSRange end = [url rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]
+                                       options:0 range:NSMakeRange(start, url.length - start)];
+    NSString *rest = [url substringWithRange:NSMakeRange(start, (end.location == NSNotFound ? url.length : end.location) - start)];
+    NSRange slash = [rest rangeOfString:@"/"];
+    if (slash.location == NSNotFound) return @"/";
+    NSString *path = [rest substringFromIndex:slash.location];
+    return [path substringToIndex:[path rangeOfString:@"/" options:NSBackwardsSearch].location + 1];
+}
+
+- (NSDictionary<NSString *, NSString *> *)pathMapping {
+    NSMutableDictionary<NSString *, NSString *> *mapping = [NSMutableDictionary dictionary];
+    NSString *own = self.servedFolderPath;
+    if (own) mapping[own] = _folder;
+    id named = self.cappuccinoSettings[@"pathMapping"];
+    if ([named isKindOfClass:[NSDictionary class]]) {
+        for (id key in named) {
+            id folder = named[key];
+            if ([key isKindOfClass:[NSString class]] && [folder isKindOfClass:[NSString class]] && [folder length]) {
+                mapping[key] = [self absolutePath:folder];
+            }
+        }
+    }
+    return mapping;
 }
 
 - (NSString *)browserPath {

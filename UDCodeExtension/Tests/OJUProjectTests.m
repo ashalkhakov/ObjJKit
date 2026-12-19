@@ -3,13 +3,15 @@
 //  ObjectiveJTests
 //
 //  A Cappuccino project as UDCode has it: its build system's commands and
-//  issues, and its tests in the catalog.
+//  issues, and its tests in the catalog; a folder's applications in its
+//  folders (a server's web applications), a scheme each.
 //
 
 #import <XCTest/XCTest.h>
 #import <UDCodeKit/UDCodeKit.h>
 #import "OJUBrowserDebugger.h"
 #import "OJUBuildSystem.h"
+#import <ObjJKit/ObjJKit.h>
 #import "OJUExtension.h"
 #import "OJUTestRunner.h"
 
@@ -142,6 +144,18 @@
     XCTAssertEqualObjects([runner commandRunningTests:@[ fails ]], [ojtest stringByAppendingString:@" Test/HelloTest.j:testFails"]);
     NSArray *asked = @[ passes, fails, one ];
     XCTAssertEqualObjects([runner commandRunningTests:asked], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
+
+    // debugged: Node waits for objj-dap, which attaches to its inspector
+    NSString *reason = nil;
+    UDTestDebugPlan *plan = [runner debugPlanForTests:@[ fails ] reason:&reason];
+    XCTAssertNil(plan.buildCommand);
+    UDLaunchConfiguration *attach = plan.configuration;
+    XCTAssertEqualObjects(attach.request, @"attach");
+    XCTAssertEqualObjects(attach.debugger, @"objj");
+    XCTAssertEqualObjects(attach.directory, self.folder);
+    XCTAssertGreaterThan(attach.port, 0);
+    XCTAssertEqualObjects(plan.testCommand, ([NSString stringWithFormat:@"NODE_OPTIONS=--inspect-brk=127.0.0.1:%ld %@ Test/HelloTest.j:testFails",
+                                                                        (long)attach.port, ojtest]));
     XCTAssertEqualObjects([runner commandRunningTests:nil], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
 
     UDTestFailure *failure = nil;
@@ -162,6 +176,142 @@
     XCTAssertEqual(passes.status, UDTestStatusPassed);
     XCTAssertEqual(fails.status, UDTestStatusFailed);
     XCTAssertEqual(one.status, UDTestStatusNotRun, @"its suite did not run");
+}
+
+- (void)testTheTestsOfTheProjectsInAFoldersFoldersRunInTheirFolders {
+    NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *saved = self.folder;
+    [[NSFileManager defaultManager] createDirectoryAtPath:server withIntermediateDirectories:YES attributes:nil error:NULL];
+    char real[PATH_MAX];
+    self.folder = realpath(server.fileSystemRepresentation, real) ? @(real) : server;
+    [self write:@"server: tool.make\n" to:@"GNUmakefile"];
+    [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
+    [self write:@"" to:@"Web/Desk/main.j"];
+    [self write:@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }" to:@"Web/Kit/Info.plist"];
+    [self write:@"" to:@"Web/Kit/Jakefile"];
+    [self write:@"@implementation KitTest : OJTestCase\n- (void)testOne\n{\n}\n- (void)testTwo\n{\n}\n@end\n" to:@"Web/Kit/Test/KitTest.j"];
+    NSString *ojtest = nil;
+    for (NSString *name in @[ @"ojtest", @"jake", @"node" ]) {
+        NSString *inside = [@"Web/Kit/node_modules/.bin" stringByAppendingPathComponent:name];
+        [self write:@"#!/bin/sh\nexit 0\n" to:inside];
+        NSString *path = [self.folder stringByAppendingPathComponent:inside];
+        [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:path error:NULL];
+        if (!ojtest) ojtest = path;
+    }
+    UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:self.folder]];
+    OJUTestRunner *runner = [[OJUTestRunner alloc] initWithProject:project];
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    catalog.runners = @[ runner ];
+    [runner addTestsToCatalog:catalog];
+    XCTAssertEqualObjects([catalog.suites valueForKey:@"name"], @[ @"KitTest" ], @"the framework's, in the server's folder");
+    UDTestSuite *kit = [catalog suiteNamed:@"KitTest"];
+    XCTAssertEqualObjects(kit.path, [self.folder stringByAppendingPathComponent:@"Web/Kit/Test/KitTest.j"]);
+    XCTAssertEqual(kit.tests[1].line, 5);
+    XCTAssertEqualObjects([runner commandRunningTests:nil], ([NSString stringWithFormat:@"cd Web/Kit && %@ Test/KitTest.j", ojtest]));
+    XCTAssertEqualObjects([runner commandRunningTests:@[ kit.tests[1] ]], ([NSString stringWithFormat:@"cd Web/Kit && %@ Test/KitTest.j:testTwo", ojtest]));
+    NSString *reason = nil;
+    UDTestDebugPlan *plan = [runner debugPlanForTests:@[ kit.tests[1] ] reason:&reason];
+    XCTAssertEqualObjects(plan.configuration.directory, [self.folder stringByAppendingPathComponent:@"Web/Kit"], @"%@", reason);
+    XCTAssertEqualObjects(plan.testCommand, ([NSString stringWithFormat:@"cd Web/Kit && NODE_OPTIONS=--inspect-brk=127.0.0.1:%ld %@ Test/KitTest.j:testTwo",
+                                                                        (long)plan.configuration.port, ojtest]));
+    UDTestFailure *failure = nil;
+    XCTAssertTrue([runner readLine:@"addFailure test=[KitTest testTwo]: no" inCatalog:catalog failure:&failure]);
+    XCTAssertEqual(failure.test, kit.tests[1]);
+
+    // a folder with no Cappuccino project in it: nothing found, and a run's lines are no OJUnit's
+    [[NSFileManager defaultManager] removeItemAtPath:[self.folder stringByAppendingPathComponent:@"Web"] error:NULL];
+    OJUTestRunner *none = [[OJUTestRunner alloc] initWithProject:project];
+    XCTAssertNil([none commandRunningTests:nil]);
+    XCTAssertNil([none debugPlanForTests:@[ kit.tests[0] ] reason:&reason]);
+    XCTAssertFalse([none readLine:@"Test Case '-[OFLocalizationTests testA]' passed (0.016 seconds)." inCatalog:catalog failure:&failure]);
+    [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+    self.folder = saved;
+}
+
+- (void)testTheApplicationsInAFoldersFoldersAreItsSchemes {
+    NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *saved = self.folder;
+    self.folder = server;
+    [self write:@"server: tool.make\n" to:@"GNUmakefile"];
+    [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
+    [self write:@"" to:@"Web/Desk/main.j"];
+    [self write:@"<html></html>" to:@"Web/Desk/index.html"];
+    [self write:@"{ \"cappuccino\": { \"url\": \"http://127.0.0.1:8080/desk/\", \"build\": \"make -C ../.. web\" } }"
+             to:@"Web/Desk/.udcode/settings.json"];
+    [self write:@"{ CPBundleName = Shop; }" to:@"Web/Shop/Info.plist"];
+    [self write:@"" to:@"Web/Shop/main.j"];
+    [self write:@"<html></html>" to:@"Web/Shop/index.html"];
+    [self write:@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }" to:@"Web/Kit/Info.plist"];
+    [self write:@"" to:@"Web/Kit/Jakefile"];
+    UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:server]];
+    XCTAssertTrue([OJUBuildSystem buildsProject:project]);
+    OJUBuildSystem *build = [[OJUBuildSystem alloc] initWithProject:project];
+    XCTAssertNil(build.cappuccinoProject, @"the folder is none itself");
+    NSArray<UDScheme *> *schemes = build.schemes;
+    XCTAssertEqualObjects([schemes valueForKey:@"name"], (@[ @"Desk", @"Shop" ]), @"its applications, not a framework");
+    UDScheme *desk = schemes[0];
+    XCTAssertEqualObjects(desk.identifier, @"Cappuccino: Desk");
+    XCTAssertEqualObjects(desk.settings[@"build"], @"cd Web/Desk && make -C ../.. web", @"its settings' build, in its folder");
+    XCTAssertEqualObjects(desk.settings[@"run"], (@{ @"program": @"Web/Desk/index.html", @"directory": @"Web/Desk" }));
+    XCTAssertEqualObjects(desk.settings[@"debugger"], @"objj");
+    XCTAssertEqualObjects(desk.program, @"Web/Desk/index.html");
+    XCTAssertTrue([desk isKindOfClass:[OJUScheme class]]);
+    XCTAssertEqualObjects(((OJUScheme *)desk).cappuccinoProject.name, @"Desk");
+    [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+    self.folder = saved;
+}
+
+
+/// Edit Scheme… on an application's scheme: its URL, no arguments, what
+/// serves it as its one pre-action; saved in its own settings, the rest kept.
+- (void)testAnApplicationsSchemeEditsItsURLAndWhatServesIt {
+    NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *saved = self.folder;
+    self.folder = server;
+    [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
+    [self write:@"" to:@"Web/Desk/main.j"];
+    [self write:@"<html></html>" to:@"Web/Desk/index.html"];
+    [self write:@"{ \"cappuccino\": { \"url\": \"http://localhost:8080/desk/\", \"build\": \"make -C ../.. web\", "
+                @"\"serve\": [ \"node\", \"../serve.js\", \"8080\", \"http://127.0.0.1:8081\" ] }, \"editor\": { \"tabSize\": 4 } }"
+             to:@"Web/Desk/.udcode/settings.json"];
+    UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:server]];
+    OJUScheme *desk = (OJUScheme *)[[OJUBuildSystem alloc] initWithProject:project].schemes.firstObject;
+    id options = desk.runOptions;
+    // UDCode's settings editing reads their text with its JSON grammar
+    BOOL editsSettings = [[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"json"].identifier isEqualToString:@"json"];
+    if (!NSClassFromString(@"UDSchemeRunOptions") || !editsSettings) {
+        if (!NSClassFromString(@"UDSchemeRunOptions")) XCTAssertNil(options, @"an UDCode without run options");
+        [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+        self.folder = saved;
+        return;
+    }
+    XCTAssertEqualObjects([options valueForKey:@"executableTitle"], @"URL");
+    XCTAssertEqualObjects([options valueForKey:@"executable"], @"http://localhost:8080/desk/");
+    XCTAssertEqualObjects([options valueForKey:@"takesArguments"], @NO);
+    XCTAssertEqualObjects([options valueForKey:@"preActionLimit"], @1);
+    XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"title"], (@[ @"Serve" ]));
+    XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"script"], (@[ @"node ../serve.js 8080 http://127.0.0.1:8081" ]));
+    [options setValue:@"http://localhost:8090/desk/" forKey:@"executable"];
+    [[[options valueForKey:@"preActions"] firstObject] setValue:@"node ../serve.js 8090 'http://127.0.0.1:8082'" forKey:@"script"];
+    NSError *error = nil;
+    XCTAssertTrue([desk saveRunOptions:options error:&error], @"%@", error);
+    OJProject *app = [OJProject projectAtURL:[NSURL fileURLWithPath:[server stringByAppendingPathComponent:@"Web/Desk"]]];
+    XCTAssertEqualObjects(app.servedURL, @"http://localhost:8090/desk/");
+    XCTAssertEqualObjects(app.serveCommand, (@[ @"node", @"../serve.js", @"8090", @"http://127.0.0.1:8082" ]));
+    NSString *text = [NSString stringWithContentsOfFile:[server stringByAppendingPathComponent:@"Web/Desk/.udcode/settings.json"]
+                                               encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([text hasPrefix:@"{ \"cappuccino\": { \"url\": \"http://localhost:8090/desk/\", \"build\": \"make -C ../.. web\", "],
+                  @"the rest of the text as it was:\n%@", text);
+    XCTAssertTrue([text hasSuffix:@"\"editor\": { \"tabSize\": 4 } }"], @"%@", text);
+    [[[options valueForKey:@"preActions"] firstObject] setValue:@"" forKey:@"script"];
+    [options setValue:@"" forKey:@"executable"];
+    XCTAssertTrue([desk saveRunOptions:options error:&error], @"%@", error);
+    app = [OJProject projectAtURL:app.folderURL];
+    XCTAssertNil(app.servedURL, @"none: served from its folder");
+    XCTAssertNil(app.serveCommand);
+    XCTAssertEqualObjects(app.buildCommandLine, @"make -C ../.. web", @"the rest of its settings kept");
+    [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+    self.folder = saved;
 }
 
 @end
