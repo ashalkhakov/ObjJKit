@@ -14,7 +14,7 @@ There are four parts:
 - **objj-lsp**, a tool: the Objective-J language server, over ObjJKit's
   index.
 - **objj-dap**, a tool: the debug adapter, between UDCode and the browser
-  the application runs in.
+  the application runs in, or Node running its tests.
 
   Both tools speak their protocols through LSPServerKit (UDQuakeTools'
   language-server framework): `UDLanguageServer` for LSP's lifecycle and
@@ -113,7 +113,8 @@ There are four parts:
   with no Jakefile is compiled by its page and only run).
 - **Does:** gives the command line for each thing done to a project: build
   (debug or release), clean, run its tests (all, some files, one test),
-  serve it on a port, make a project from a template. Lists its project
+  serve it on a port, make a project from a template; the environment of
+  its tests debugged (Node waiting for a debugger on a port). Lists its project
   templates (capp's) and its class templates. Makes a project
   (`-makeProjectAtPath:template:error:`: runs its tool, and says what the
   tool said when no project came of it). Makes the readers of its tools'
@@ -235,15 +236,19 @@ There are four parts:
 
 ### OJDebugAdapter — coordinator
 
-- **Knows:** the session: the project's folder and the URL it is served at,
-  the breakpoints asked for, the threads, frames and variables handed out.
+- **Knows:** the session: the project's folder and the URL it is served at
+  (an attach's: the port Node's inspector listens on), the breakpoints
+  asked for, the threads, frames and variables handed out.
 - **Decides:** which scripts steps pass over (the runtime, a framework's
   file with no source map); which of the browser's pauses are the user's (a breakpoint,
   a step, an exception) and which are passed over.
 - **Does:** on launch starts what serves the folder (the toolchain's
   command), or for a project served by something of its own, what its
   settings say serves it unless it is served already, and opens the page:
-  in a browser it debugs, or (noDebug) in the user's own. Answers DAP requests (breakpoints, continue and step,
+  in a browser it debugs, or (noDebug) in the user's own. On attach, once
+  configured, waits for Node's inspector on the port, connects, lets Node
+  run past its first line, and ends the session when Node's run is over
+  (Node waits for it to let go). Answers DAP requests (breakpoints, continue and step,
   stack, scopes, variables, evaluate, disconnect) by asking the browser,
   and turns the browser's events into DAP's. Sets a file's breakpoints in
   its script before the script runs, and makes a step one of a source
@@ -255,10 +260,12 @@ There are four parts:
 ### OJBrowser — interfacer
 
 - **Knows:** which browsers that speak the Chrome DevTools Protocol are on
-  this machine (Chrome, Chromium, Edge) and where.
+  this machine (Chrome, Chromium, Edge, Brave) and where.
 - **Does:** starts one on an empty page with a profile of its own and
   remote debugging on, connects to the page, sends commands and delivers
-  events, and ends the browser with the session. Gives the command that
+  events, and ends the browser with the session. Or connects to the
+  inspector of a Node process on a port (the target `/json/list` names),
+  which it neither starts nor ends. Gives the command that
   opens a URL in the user's own browser.
 - **Collaborates with:** `OJWebSocket`.
 
@@ -324,13 +331,16 @@ from any); each says whether it can be chosen there.
 - **Does:** adds the project's suites and tests to UDCode's catalog (the
   test files' `OJTestCase` subclasses and their `test…` methods, from
   `OJSourceFile`); gives the toolchain's command for some tests or all;
-  reads the run's lines with `OJTestOutput` and marks the catalog.
+  for debugging, that command in the toolchain's debugged environment on a
+  free port, and an attach of `objj-dap` to the port; reads the run's
+  lines with `OJTestOutput` and marks the catalog.
 - **Collaborates with:** `OJProject`, `OJToolchain`, `OJSourceFile`.
 
 ### OJUBrowserDebugger — interfacer (UDDebugger)
 
 - **Does:** names `objj-dap`, in the bundle, as its adapter and gives its
-  launch arguments: the page and the folder it is run in. Says that a page
+  launch arguments: the page and the folder it is run in. The test
+  runner's attach names it too. Says that a page
   is run as it is (`+programAtPath:`). Run Without Debugging is the same
   launch, with noDebug.
 

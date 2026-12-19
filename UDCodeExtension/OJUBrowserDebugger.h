@@ -5,7 +5,7 @@
 //  UDCode's debugger of a Cappuccino application: objj-dap, in the bundle,
 //  which serves the project's folder and opens its page in a browser. Run
 //  Without Debugging is the same launch (noDebug): the page in the user's
-//  own browser.
+//  own browser. An attach is to Node's inspector, running the tests.
 //
 
 #import <UDCodeKit/UDCodeKit.h>

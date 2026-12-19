@@ -46,6 +46,8 @@
     NSString *_pageURL;
     NSTask *_server;
     OJBrowser *_browser;
+    uint16_t _inspectorPort;            // an attach's: Node's inspector, there once the tests start
+    NSString *_exceptions;              // where it pauses on exceptions ("all", "uncaught", "none")
     BOOL _ended;
 
     NSMutableDictionary<NSString *, OJScript *> *_scripts;                       // by the browser's id
@@ -68,7 +70,7 @@
     _breakpoints = [NSMutableDictionary dictionary];
     _handles = [NSMutableArray array];
     NSDictionary<NSString *, NSString *> *actions = @{
-        @"initialize": @"initialize:", @"launch": @"launch:", @"setBreakpoints": @"setBreakpoints:",
+        @"initialize": @"initialize:", @"launch": @"launch:", @"attach": @"attach:", @"setBreakpoints": @"setBreakpoints:",
         @"setExceptionBreakpoints": @"setExceptionBreakpoints:", @"configurationDone": @"configurationDone:",
         @"threads": @"threads:", @"stackTrace": @"stackTrace:", @"scopes": @"scopes:", @"variables": @"variables:",
         @"evaluate": @"evaluate:", @"source": @"source:", @"continue": @"resume:", @"next": @"next:", @"stepIn": @"stepIn:",
@@ -257,6 +259,73 @@
         }];
 }
 
+/// Node running the project's tests, which waits on @a port for a
+/// debugger (VS Code's node attach): attached to once it is configured
+/// and Node listens; the session ends with Node's run.
+- (void)attach:(UDDAPRequest *)request {
+    NSDictionary *arguments = request.arguments;
+    NSInteger port = [arguments[@"port"] respondsToSelector:@selector(integerValue)] ? [arguments[@"port"] integerValue] : 0;
+    NSString *folder = [arguments[@"cwd"] isKindOfClass:[NSString class]] ? arguments[@"cwd"] : nil;
+    OJProject *project = folder.length ? [OJProject projectAtURL:[NSURL fileURLWithPath:folder isDirectory:YES]] : nil;
+    if (port <= 0 || port > UINT16_MAX) {
+        [request failWithMessage:@"An attach names the port Node's inspector listens on (\"port\")."];
+        return;
+    }
+    if (!project) {
+        [request failWithMessage:[NSString stringWithFormat:@"%@ is no Cappuccino project.", folder ?: @"(no folder)"]];
+        return;
+    }
+    _inspectorPort = (uint16_t)port;
+    _folder = [project.folderURL.path copy];
+    _baseURL = [_folder stringByAppendingString:@"/"];
+    _files = [[OJSourceFiles alloc] initWithProject:project baseURL:_baseURL keptFolder:nil];
+    [self say:[NSString stringWithFormat:@"Waiting to attach to Node at 127.0.0.1:%u", _inspectorPort] category:@"console"];
+    [request respondWithBody:nil];
+    [_connection sendEvent:@"initialized" body:nil];
+}
+
+/// Attached to Node's inspector once it listens: what debugging needs
+/// asked of it, then Node let run.
+- (void)attachToInspector {
+    uint16_t port = _inspectorPort;
+    dispatch_queue_t queue = _queue;
+    __weak OJDebugAdapter *weak = self;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        BOOL listening = NO;
+        for (int i = 0; i < 1200 && !listening; i++) {
+            OJDebugAdapter *adapter = weak;
+            if (!adapter || adapter->_ended) return;
+            listening = OJLocalPortAccepts(port);
+            if (!listening) [NSThread sleepForTimeInterval:0.1];
+        }
+        dispatch_async(queue, ^{ [weak inspectorListens:listening]; });
+    });
+}
+
+- (void)inspectorListens:(BOOL)listening {
+    if (_ended) return;
+    NSError *error = nil;
+    if (listening) {
+        _browser = [[OJBrowser alloc] initWithInspectorPort:_inspectorPort queue:_queue];
+        if (![_browser start:&error]) _browser = nil;
+    }
+    if (!_browser) {
+        [self say:error.localizedDescription ?: [NSString stringWithFormat:@"Nothing listened on port %u.", _inspectorPort] category:@"stderr"];
+        [self browserDidClose];
+        return;
+    }
+    __weak OJDebugAdapter *weak = self;
+    _browser.eventHandler = ^(NSString *method, NSDictionary *params) { [weak browserEvent:method params:params]; };
+    _browser.closeHandler = ^{ [weak browserDidClose]; };
+    [_browser send:@"Runtime.enable" params:nil completion:nil];
+    [_browser send:@"Debugger.enable" params:nil completion:nil];
+    [_browser send:@"Debugger.setBlackboxPatterns" params:@{ @"patterns": @[ @"/node_modules/@objj/runtime/", @"^node:" ] } completion:nil];
+    if (_exceptions) [_browser send:@"Debugger.setPauseOnExceptions" params:@{ @"state": _exceptions } completion:nil];
+    [_browser send:@"Debugger.setInstrumentationBreakpoint" params:@{ @"instrumentation": @"beforeScriptWithSourceMapExecution" }
+        completion:nil];
+    [_browser send:@"Runtime.runIfWaitingForDebugger" params:nil completion:nil];
+}
+
 /// What its settings say serves @a project ("serve"), its program found: a
 /// path from its folder, or a name looked for as the toolchain's tools are.
 /// nil: they name none, or (@a problem says) it was not found.
@@ -294,6 +363,7 @@
 - (void)configurationDone:(UDDAPRequest *)request {
     if (!_browser) {
         [request respondWithBody:nil];
+        if (_inspectorPort) [self attachToInspector];
         return;
     }
     [_browser send:@"Page.navigate" params:@{ @"url": _pageURL } completion:^(NSDictionary *result, NSString *said) {
@@ -462,6 +532,7 @@
 - (void)setExceptionBreakpoints:(UDDAPRequest *)request {
     NSArray *filters = [request.arguments[@"filters"] isKindOfClass:[NSArray class]] ? request.arguments[@"filters"] : @[];
     NSString *state = [filters containsObject:@"all"] ? @"all" : [filters containsObject:@"uncaught"] ? @"uncaught" : @"none";
+    _exceptions = state;
     [_browser send:@"Debugger.setPauseOnExceptions" params:@{ @"state": state } completion:nil];
     [request respondWithBody:nil];
 }
@@ -512,6 +583,10 @@
             [_browser send:@"Debugger.setBlackboxedRanges"
                     params:@{ @"scriptId": script.identifier, @"positions": @[ @{ @"lineNumber": @0, @"columnNumber": @0 } ] } completion:nil];
         }
+    } else if (_inspectorPort && [method isEqualToString:@"Runtime.executionContextDestroyed"]) {
+        // Node's run is over: it waits for the debugger to let go before it ends
+        [_browser stop];
+        [self browserDidClose];
     } else if ([method isEqualToString:@"Runtime.executionContextsCleared"]) {
         // the page went (reloaded): its scripts and what was set in them with it
         [_scripts removeAllObjects];
@@ -541,6 +616,11 @@
     NSString *reason = params[@"reason"];
     if ([reason isEqual:@"instrumentation"]) {
         [self scriptWillRun:[params valueForKeyPath:@"data.scriptId"]];
+        return;
+    }
+    if (_inspectorPort && [reason isEqual:@"Break on start"]) {
+        // Node's --inspect-brk waits at its first line: the breakpoints are what stop it
+        [_browser send:@"Debugger.resume" params:nil completion:nil];
         return;
     }
     NSArray<NSDictionary *> *frames = [params[@"callFrames"] isKindOfClass:[NSArray class]] ? params[@"callFrames"] : @[];

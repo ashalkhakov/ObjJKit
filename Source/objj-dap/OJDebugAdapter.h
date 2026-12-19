@@ -5,7 +5,9 @@
 //  The debug adapter of a Cappuccino application in a browser: the Debug
 //  Adapter Protocol on one side, the browser's DevTools protocol on the
 //  other. A launch serves the project's folder and opens its page: in a
-//  browser of its own that it debugs, or (noDebug) in the user's.
+//  browser of its own that it debugs, or (noDebug) in the user's. An
+//  attach is to Node's inspector, of a process that runs the project's
+//  tests and waits for it on a port.
 //
 
 #import <Foundation/Foundation.h>

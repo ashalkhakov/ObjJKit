@@ -92,6 +92,8 @@
     NSArray *some = [toolchain testCommandForProject:self.project files:@[] tests:@{ hello: @[ @"testPasses", @"testFails" ] }];
     XCTAssertEqualObjects(some, (@[ ojtest, @"Test/HelloTest.j:testPasses", @"Test/HelloTest.j:testFails" ]));
     XCTAssertNil([toolchain testCommandForProject:self.project files:@[] tests:@{}]);
+    XCTAssertEqualObjects([toolchain testEnvironmentDebuggedAtPort:9339], @{ @"NODE_OPTIONS": @"--inspect-brk=127.0.0.1:9339" },
+                          @"Node waits for the debugger on the port");
 }
 
 - (void)testItServesTheProjectsFolderWithNode {

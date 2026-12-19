@@ -329,6 +329,57 @@
     [self event:@"terminated"];
 }
 
+- (void)testAnAttachStopsAtABreakpointOfATestNodeRuns {
+    NSString *folder = OJCopyOfFixtureProject(@"Hello");
+    OJProject *project = [OJProject projectAtURL:[NSURL fileURLWithPath:folder]];
+    OJToolchain *toolchain = [OJToolchain toolchainForProject:project];
+    NSArray<NSString *> *command = [toolchain testCommandForProject:project files:nil tests:nil];
+    uint16_t port = OJFreeLocalPort();
+    NSDictionary *environment = [toolchain testEnvironmentDebuggedAtPort:port];
+    if (!command || !environment) {
+        NSLog(@"No Cappuccino toolchain here: the session with Node is not run.");
+        [[NSFileManager defaultManager] removeItemAtPath:folder.stringByDeletingLastPathComponent error:NULL];
+        return;
+    }
+    [self startAdapter];
+    [self answerOf:@"initialize" arguments:@{ @"adapterID": @"objj" }];
+    [self answerOf:@"attach" arguments:@{ @"port": @(port), @"cwd": folder }];
+    NSDictionary *said = [self messageThat:^BOOL(NSDictionary *each) { return [each[@"event"] isEqual:@"output"]; }];
+    XCTAssertEqualObjects([said valueForKeyPath:@"body.output"], ([NSString stringWithFormat:@"Waiting to attach to Node at 127.0.0.1:%u\n", port]));
+    [self event:@"initialized"];
+    NSString *file = [folder stringByAppendingPathComponent:@"Test/HelloTest.j"];
+    [self answerOf:@"setBreakpoints" arguments:@{ @"source": @{ @"path": file }, @"breakpoints": @[ @{ @"line": @11 } ] }];
+    [self answerOf:@"configurationDone" arguments:nil];
+
+    NSTask *tests = [[NSTask alloc] init];
+    tests.launchPath = command.firstObject;
+    tests.arguments = [command subarrayWithRange:NSMakeRange(1, command.count - 1)];
+    tests.currentDirectoryPath = folder;
+    NSMutableDictionary *inherited = [[NSProcessInfo processInfo].environment mutableCopy];
+    [inherited addEntriesFromDictionary:environment];
+    tests.environment = inherited;
+    NSPipe *output = [NSPipe pipe];
+    tests.standardOutput = output;
+    tests.standardError = output;
+    [tests launch];
+
+    XCTAssertEqualObjects([self event:@"breakpoint"][@"breakpoint"][@"verified"], @YES);
+    XCTAssertEqualObjects([self event:@"stopped"][@"reason"], @"breakpoint");
+    NSArray *frames = [self answerOf:@"stackTrace" arguments:@{ @"threadId": @1 }][@"stackFrames"];
+    XCTAssertTrue([OJSourceFiles isFile:[frames.firstObject valueForKeyPath:@"source.path"] theFile:file], @"%@", frames.firstObject);
+    XCTAssertEqualObjects(frames.firstObject[@"line"], @11);
+    XCTAssertEqualObjects(frames.firstObject[@"name"], @"[HelloTest testPasses]");
+    [self answerOf:@"continue" arguments:@{ @"threadId": @1 }];
+    [self event:@"terminated"];
+    for (int i = 0; i < 300 && tests.isRunning; i++) [NSThread sleepForTimeInterval:0.1];
+    XCTAssertFalse(tests.isRunning, @"Node ends once let go");
+    if (tests.isRunning) [tests terminate];
+    [tests waitUntilExit];
+    NSString *ran = [[NSString alloc] initWithData:[output.fileHandleForReading readDataToEndOfFile] encoding:NSUTF8StringEncoding];
+    XCTAssertTrue([ran containsString:@"Total tests : 2"], @"%@", ran);
+    [[NSFileManager defaultManager] removeItemAtPath:folder.stringByDeletingLastPathComponent error:NULL];
+}
+
 - (void)testAServedSourceIsTheFileItsPathMappingSays {
     NSString *desk = [self.folder stringByAppendingPathComponent:@"Web/Desk"], *kit = [self.folder stringByAppendingPathComponent:@"Web/OFKit"];
     OJWrite(@"{ CPBundleName = Desk; }", [desk stringByAppendingPathComponent:@"Info.plist"]);

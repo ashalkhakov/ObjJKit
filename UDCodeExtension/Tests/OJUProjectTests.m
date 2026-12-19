@@ -144,6 +144,18 @@
     XCTAssertEqualObjects([runner commandRunningTests:@[ fails ]], [ojtest stringByAppendingString:@" Test/HelloTest.j:testFails"]);
     NSArray *asked = @[ passes, fails, one ];
     XCTAssertEqualObjects([runner commandRunningTests:asked], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
+
+    // debugged: Node waits for objj-dap, which attaches to its inspector
+    NSString *reason = nil;
+    UDTestDebugPlan *plan = [runner debugPlanForTests:@[ fails ] reason:&reason];
+    XCTAssertNil(plan.buildCommand);
+    UDLaunchConfiguration *attach = plan.configuration;
+    XCTAssertEqualObjects(attach.request, @"attach");
+    XCTAssertEqualObjects(attach.debugger, @"objj");
+    XCTAssertEqualObjects(attach.directory, self.folder);
+    XCTAssertGreaterThan(attach.port, 0);
+    XCTAssertEqualObjects(plan.testCommand, ([NSString stringWithFormat:@"NODE_OPTIONS=--inspect-brk=127.0.0.1:%ld %@ Test/HelloTest.j:testFails",
+                                                                        (long)attach.port, ojtest]));
     XCTAssertEqualObjects([runner commandRunningTests:nil], [ojtest stringByAppendingString:@" Test/HelloTest.j Test/OtherTest.j"]);
 
     UDTestFailure *failure = nil;
