@@ -62,8 +62,8 @@ packages' commands.
 | Debug › Build | `jake`, in the project's folder |
 | Debug › Clean | `jake clean` |
 | Issues | the compiler's errors and warnings (`ERROR line 18 in file:…`), each at its line and column. The extension reads jake's lines for UDCode (`-[UDBuildSystem readLine:inFolder:diagnostic:path:]`) |
-| Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources |
-| Running tests | `ojtest` with the files, or `File.j:testName` for single tests. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
+| Test navigator | each test file's case (`Test/HelloTest.j`'s `HelloTest`, a file named `…Test.j` in `Test` or `Tests`) and its `test…` methods, found by reading the sources: the folder's project's, or, in a folder that is none (a server's), those of the projects in its folders |
+| Running tests | `ojtest` with the files, or `File.j:testName` for single tests, in each project's folder. ojtest names only the tests that fail: the rest of what ran are marked passed when the run ends |
 | Debugging tests | the same `ojtest` with `NODE_OPTIONS=--inspect-brk=127.0.0.1:<port>`: Node waits for objj-dap, which attaches to its inspector (VS Code's node attach), sets the breakpoints in each file's script before it runs, and lets go when the run ends |
 
 The project's own settings (`"build"`, `"clean"`, `"test"`) replace any of

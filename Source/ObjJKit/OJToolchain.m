@@ -102,6 +102,7 @@ NSString *OJShellCommandLine(NSArray<NSString *> *command) {
 }
 
 + (OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders {
+    if (!project) return nil;
     NSString *named = project.toolchainName;
     OJToolchain *serving = nil;
     for (Class kind in [self classes]) {

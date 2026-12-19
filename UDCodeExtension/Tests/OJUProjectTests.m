@@ -178,6 +178,56 @@
     XCTAssertEqual(one.status, UDTestStatusNotRun, @"its suite did not run");
 }
 
+- (void)testTheTestsOfTheProjectsInAFoldersFoldersRunInTheirFolders {
+    NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString *saved = self.folder;
+    [[NSFileManager defaultManager] createDirectoryAtPath:server withIntermediateDirectories:YES attributes:nil error:NULL];
+    char real[PATH_MAX];
+    self.folder = realpath(server.fileSystemRepresentation, real) ? @(real) : server;
+    [self write:@"server: tool.make\n" to:@"GNUmakefile"];
+    [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
+    [self write:@"" to:@"Web/Desk/main.j"];
+    [self write:@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }" to:@"Web/Kit/Info.plist"];
+    [self write:@"" to:@"Web/Kit/Jakefile"];
+    [self write:@"@implementation KitTest : OJTestCase\n- (void)testOne\n{\n}\n- (void)testTwo\n{\n}\n@end\n" to:@"Web/Kit/Test/KitTest.j"];
+    NSString *ojtest = nil;
+    for (NSString *name in @[ @"ojtest", @"jake", @"node" ]) {
+        NSString *inside = [@"Web/Kit/node_modules/.bin" stringByAppendingPathComponent:name];
+        [self write:@"#!/bin/sh\nexit 0\n" to:inside];
+        NSString *path = [self.folder stringByAppendingPathComponent:inside];
+        [[NSFileManager defaultManager] setAttributes:@{ NSFilePosixPermissions: @0755 } ofItemAtPath:path error:NULL];
+        if (!ojtest) ojtest = path;
+    }
+    UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:self.folder]];
+    OJUTestRunner *runner = [[OJUTestRunner alloc] initWithProject:project];
+    UDTestCatalog *catalog = [[UDTestCatalog alloc] init];
+    catalog.runners = @[ runner ];
+    [runner addTestsToCatalog:catalog];
+    XCTAssertEqualObjects([catalog.suites valueForKey:@"name"], @[ @"KitTest" ], @"the framework's, in the server's folder");
+    UDTestSuite *kit = [catalog suiteNamed:@"KitTest"];
+    XCTAssertEqualObjects(kit.path, [self.folder stringByAppendingPathComponent:@"Web/Kit/Test/KitTest.j"]);
+    XCTAssertEqual(kit.tests[1].line, 5);
+    XCTAssertEqualObjects([runner commandRunningTests:nil], ([NSString stringWithFormat:@"cd Web/Kit && %@ Test/KitTest.j", ojtest]));
+    XCTAssertEqualObjects([runner commandRunningTests:@[ kit.tests[1] ]], ([NSString stringWithFormat:@"cd Web/Kit && %@ Test/KitTest.j:testTwo", ojtest]));
+    NSString *reason = nil;
+    UDTestDebugPlan *plan = [runner debugPlanForTests:@[ kit.tests[1] ] reason:&reason];
+    XCTAssertEqualObjects(plan.configuration.directory, [self.folder stringByAppendingPathComponent:@"Web/Kit"], @"%@", reason);
+    XCTAssertEqualObjects(plan.testCommand, ([NSString stringWithFormat:@"cd Web/Kit && NODE_OPTIONS=--inspect-brk=127.0.0.1:%ld %@ Test/KitTest.j:testTwo",
+                                                                        (long)plan.configuration.port, ojtest]));
+    UDTestFailure *failure = nil;
+    XCTAssertTrue([runner readLine:@"addFailure test=[KitTest testTwo]: no" inCatalog:catalog failure:&failure]);
+    XCTAssertEqual(failure.test, kit.tests[1]);
+
+    // a folder with no Cappuccino project in it: nothing found, and a run's lines are no OJUnit's
+    [[NSFileManager defaultManager] removeItemAtPath:[self.folder stringByAppendingPathComponent:@"Web"] error:NULL];
+    OJUTestRunner *none = [[OJUTestRunner alloc] initWithProject:project];
+    XCTAssertNil([none commandRunningTests:nil]);
+    XCTAssertNil([none debugPlanForTests:@[ kit.tests[0] ] reason:&reason]);
+    XCTAssertFalse([none readLine:@"Test Case '-[OFLocalizationTests testA]' passed (0.016 seconds)." inCatalog:catalog failure:&failure]);
+    [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+    self.folder = saved;
+}
+
 - (void)testTheApplicationsInAFoldersFoldersAreItsSchemes {
     NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
     NSString *saved = self.folder;

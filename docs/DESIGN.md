@@ -328,9 +328,12 @@ from any); each says whether it can be chosen there.
 
 ### OJUTestRunner — interfacer (UDTestRunner)
 
-- **Does:** adds the project's suites and tests to UDCode's catalog (the
+- **Knows:** its Cappuccino projects: the folder, when it is one; else
+  those in its folders.
+- **Does:** adds the projects' suites and tests to UDCode's catalog (the
   test files' `OJTestCase` subclasses and their `test…` methods, from
-  `OJSourceFile`); gives the toolchain's command for some tests or all;
+  `OJSourceFile`); gives the toolchain's command for some tests or all,
+  each project's run in its folder;
   for debugging, that command in the toolchain's debugged environment on a
   free port, and an attach of `objj-dap` to the port; reads the run's
   lines with `OJTestOutput` and marks the catalog.

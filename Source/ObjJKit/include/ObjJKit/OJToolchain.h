@@ -20,10 +20,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<Class> *)classes;
 /// The one @a project uses: the one its settings name, else the first
 /// that builds it, else (a project with nothing to build: no Jakefile, its
-/// page compiles its files) the first that serves it; nil: none.
-+ (nullable OJToolchain *)toolchainForProject:(OJProject *)project;
+/// page compiles its files) the first that serves it; nil: none (or no
+/// project).
++ (nullable OJToolchain *)toolchainForProject:(nullable OJProject *)project;
 /// The same, its tools looked for in @a folders and no others.
-+ (nullable OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders;
++ (nullable OJToolchain *)toolchainForProject:(nullable OJProject *)project toolFolders:(NSArray<NSString *> *)folders;
 /// The first installed, for what is done without a project (making one).
 + (nullable OJToolchain *)installedToolchain;
 
