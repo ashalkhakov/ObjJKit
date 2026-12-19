@@ -218,6 +218,15 @@
     XCTAssertTrue([runner readLine:@"addFailure test=[KitTest testTwo]: no" inCatalog:catalog failure:&failure]);
     XCTAssertEqual(failure.test, kit.tests[1]);
 
+    // a .j file of a project's, a new test case's or what it tests: found again; changed, its project's results outdated
+    NSString *source = [self.folder stringByAppendingPathComponent:@"Web/Kit/Kit.j"];
+    XCTAssertTrue([runner findsTestsInFile:source]);
+    XCTAssertTrue([runner findsTestsInFile:[self.folder stringByAppendingPathComponent:@"Web/Shop/Info.plist"]], @"a new project's");
+    XCTAssertFalse([runner findsTestsInFile:[self.folder stringByAppendingPathComponent:@"Web/Kit/README.md"]]);
+    XCTAssertEqualObjects([runner testsOf:kit.tests outdatedByChangesAtPaths:[NSSet setWithObject:source]], kit.tests);
+    XCTAssertEqualObjects([runner testsOf:kit.tests outdatedByChangesAtPaths:[NSSet setWithObject:[self.folder stringByAppendingPathComponent:@"Web/Desk/main.j"]]], @[],
+                          @"another project's");
+
     // a folder with no Cappuccino project in it: nothing found, and a run's lines are no OJUnit's
     [[NSFileManager defaultManager] removeItemAtPath:[self.folder stringByAppendingPathComponent:@"Web"] error:NULL];
     OJUTestRunner *none = [[OJUTestRunner alloc] initWithProject:project];

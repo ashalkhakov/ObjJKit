@@ -58,6 +58,32 @@ NSString *const OJUTestKind = @"ojunit";
     return [suite.kind isEqualToString:OJUTestKind] && suite.path;
 }
 
+/// A source file (a new test case's) or what makes a folder a project.
+- (BOOL)findsTestsInFile:(NSString *)path {
+    NSString *name = path.lastPathComponent;
+    if (![path.pathExtension isEqualToString:@"j"] && ![@[ @"Info.plist", @"Jakefile", @"Jakefile.j" ] containsObject:name]) return NO;
+    NSString *folder = [self.project.folderURL.path stringByAppendingString:@"/"];
+    return [path hasPrefix:folder];
+}
+
+/// Its tests import their project's sources: a change to any of them makes
+/// the results of all that project's tests outdated.
+- (NSArray<UDTest *> *)testsOf:(NSArray<UDTest *> *)tests outdatedByChangesAtPaths:(NSSet<NSString *> *)paths {
+    NSArray<OJProject *> *projects = self.cappuccinoProjects;
+    NSMutableSet<NSString *> *changed = [NSMutableSet set];
+    for (NSString *path in paths) {
+        OJProject *project = [path.pathExtension isEqualToString:@"j"] ? [self projectOfFile:path among:projects] : nil;
+        if (project) [changed addObject:[project.folderURL.path stringByAppendingString:@"/"]];
+    }
+    NSMutableArray<UDTest *> *outdated = [NSMutableArray array];
+    for (UDTest *test in tests) {
+        for (NSString *folder in changed) {
+            if ([test.suite.path hasPrefix:folder]) [outdated addObject:test];
+        }
+    }
+    return outdated;
+}
+
 /// What runs @a tests (nil: all) of @a project: a suite asked for whole is
 /// its file; of another, the tests named. nil: none of them is its.
 - (NSArray<NSString *> *)commandOfTests:(NSArray<UDTest *> *)tests project:(OJProject *)project toolchain:(OJToolchain *)toolchain {

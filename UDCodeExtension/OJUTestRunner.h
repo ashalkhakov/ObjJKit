@@ -7,6 +7,8 @@
 //  cases in the catalog, the toolchain's command for some of them or
 //  all, and a run's lines read with the toolchain's reader. Debugged, the
 //  command runs with Node waiting on a port, which objj-dap attaches to.
+//  A .j file (or what makes a folder a project) changing finds the tests
+//  again; a .j file of a project changing makes its tests' results outdated.
 //
 
 #import <UDCodeKit/UDCodeKit.h>

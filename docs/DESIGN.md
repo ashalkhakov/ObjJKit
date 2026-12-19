@@ -338,6 +338,10 @@ from any); each says whether it can be chosen there.
   for debugging, that command in the toolchain's debugged environment on a
   free port, and an attach of `objj-dap` to the port; reads the run's
   lines with `OJTestOutput` and marks the catalog.
+- **Decides:** that a `.j` file, or what makes a folder a project
+  (`Info.plist`, a Jakefile), changing may change which tests there are;
+  that a project's `.j` file changing makes the results of all that
+  project's tests outdated (they import its sources).
 - **Collaborates with:** `OJProject`, `OJToolchain`, `OJSourceFile`.
 
 ### OJUBrowserDebugger — interfacer (UDDebugger)
