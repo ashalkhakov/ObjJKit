@@ -14,13 +14,17 @@
 }
 
 - (instancetype)initWithToolchain:(OJToolchain *)toolchain location:(NSString *)location {
+    return [self initWithToolchain:toolchain templates:[toolchain projectTemplates] location:location];
+}
+
+- (instancetype)initWithToolchain:(OJToolchain *)toolchain templates:(NSArray<OJTemplate *> *)templates location:(NSString *)location {
     // its XIB from the bundle it is in, not the app's
     NSBundle *bundle = [NSBundle bundleForClass:[OJUNewProjectDialog class]];
     self = [super initWithWindowNibPath:[bundle pathForResource:@"OJUNewProject" ofType:@"nib"] ?: [bundle pathForResource:@"OJUNewProject" ofType:@"xib"]
                                   owner:self];
     if (!self) return nil;
     _toolchain = toolchain;
-    _templates = [toolchain projectTemplates];
+    _templates = [templates copy];
     _location = [location copy];
     return self;
 }
@@ -29,6 +33,7 @@
     [super windowDidLoad];
     [self.templatePopUp removeAllItems];
     [self.templatePopUp addItemsWithTitles:[_templates valueForKey:@"name"]];
+    self.templatePopUp.enabled = _templates.count > 1;
     self.locationField.stringValue = _location;
     [self templateChanged:nil];
 }

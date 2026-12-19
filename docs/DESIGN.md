@@ -33,7 +33,7 @@ There are four parts:
 | **Structurer** | `OJSourceIndex`: the files and what they declare, by name and by selector. `OJWorkspace` (objj-lsp): the open documents over the folder's files. |
 | **Service provider** | `OJToolchain` and its subclasses (`OJNodeToolchain`, `OJGoToolchain`), `OJBuildOutput`, `OJTestOutput`, the language server's answers (`OJCompletion`, `OJNavigation`, `OJRenaming`). |
 | **Coordinator** | `OJLanguageServer` (a request to the object that answers it), `OJDebugAdapter` (a debugging session: the editor's requests and the browser's events). |
-| **Controller** | The extension's commands (`OJUCommands`) and their dialogs (`OJUNewProjectDialog`, `OJUNewClassDialog`): they show templates and what is typed, and ask the toolchain or the project to make it. |
+| **Controller** | The dialogs of the extension's templates (`OJUNewProjectDialog`, `OJUNewClassDialog`): they show the template and what is typed, and ask the toolchain or the project to make it. |
 | **Interfacer** | `OJParser` (tree-sitter-objj), `OJCompiledFramework` (a framework's static file), `OJBrowser` (the browser's process and its DevTools connection), `OJUExtension`, `OJUBuildSystem`, `OJUTestRunner`, `OJUBrowserDebugger` (UDCode's side). |
 
 ## Where responsibilities go
@@ -68,7 +68,7 @@ There are four parts:
 - **UDCode's side** is thin. `OJUBuildSystem`, `OJUTestRunner` and
   `OJUBrowserDebugger` are UDCode's subclasses and only carry questions to
   `OJProject` and `OJToolchain` and their answers back.
-- **User interface** is in XIBs: the sheets, the Editor menu's items.
+- **User interface** is in XIBs: the dialogs.
 - **Free C functions** only for value arithmetic: positions between UTF-8
   bytes (tree-sitter's) and UTF-16 units (LSP's), a path made relative.
 
@@ -298,14 +298,16 @@ There are four parts:
 ## Cards: Objective-J, the UDCode extension
 
 The mode is `objj`: `.j` files and files named `Jakefile` or ending in
-`.jake`. The Editor menu's items are in every window (a project is made
-from any); each says whether it can be chosen there.
+`.jake`. Its project templates are offered whatever is open (a project is
+made from any window, or from none); its class templates in a Cappuccino
+project.
 
 ### OJUExtension — interfacer
 
 - **Does:** answers UDCode (`UDExtension`): the grammar; `objj-lsp`'s
-  command; its build system, debugger and test runners; the Editor menu's
-  items, a window's `OJUCommands`'.
+  command; its build system, debugger and test runners; its templates
+  (`OJUTemplate`s): the installed toolchain's project templates, and a
+  Cappuccino project's class templates.
 
 ### OJUBuildSystem — interfacer (UDBuildSystem)
 
@@ -352,14 +354,14 @@ from any); each says whether it can be chosen there.
   is run as it is (`+programAtPath:`). Run Without Debugging is the same
   launch, with noDebug.
 
-### OJUCommands — controller
+### OJUTemplate — interfacer (UDTemplate)
 
-- **Knows:** its window (UDCode's workbench) and its menu items, from
-  `OJUMenu.xib`: New Cappuccino Project…, New Objective-J Class….
-- **Does:** says which can be chosen (a project where a toolchain is
-  installed, a class in a Cappuccino project), runs the item's dialog, and
-  has the window show what was made: a project's folder, which opens in a
-  window of its own; a class's file.
+- **Knows:** ObjJKit's template it stands for, and the toolchain that makes
+  its project or the project its class is added to.
+- **Does:** shows in UDCode's chooser (its name, the Cappuccino section,
+  the template's summary); when chosen, runs its dialog on that template
+  alone and gives UDCode what was made: a project's folder, which opens in
+  a window of its own; a class's file, which opens in a tab.
 - **Collaborates with:** the dialogs, `OJToolchain`, `OJProject`.
 
 ### OJUNewProjectDialog, OJUNewClassDialog — controllers

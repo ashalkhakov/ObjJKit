@@ -6,14 +6,13 @@
 #import "OJUExtension.h"
 #import "OJUBrowserDebugger.h"
 #import "OJUBuildSystem.h"
-#import "OJUCommands.h"
+#import "OJUTemplate.h"
 #import <ObjJKit/ObjJKit.h>
 
 NSString *const OJUObjectiveJMode = @"objj";
 
 @implementation OJUExtension {
     NSBundle *_bundle;
-    NSMapTable<id<UDWorkbench>, OJUCommands *> *_commands;     // a window's, while it is there
 }
 
 - (void)extensionDidLoad:(NSBundle *)bundle {
@@ -37,14 +36,23 @@ NSString *const OJUObjectiveJMode = @"objj";
     return tool ? @[ tool ] : nil;
 }
 
-- (NSArray<NSMenuItem *> *)editorMenuItemsForWorkbench:(id<UDWorkbench>)workbench {
-    if (!_commands) _commands = [NSMapTable weakToStrongObjectsMapTable];
-    OJUCommands *commands = [_commands objectForKey:workbench];
-    if (!commands) {
-        commands = [[OJUCommands alloc] initWithWorkbench:workbench];
-        [_commands setObject:commands forKey:workbench];
-    }
-    return commands.menuItems;
+- (NSArray<UDTemplate *> *)projectTemplates {
+    OJToolchain *toolchain = [OJToolchain installedToolchain];
+    NSMutableArray<UDTemplate *> *templates = [NSMutableArray array];
+    for (OJTemplate *template in toolchain ? [toolchain projectTemplates] : @[])
+        [templates addObject:[[OJUTemplate alloc] initWithProjectTemplate:template toolchain:(OJToolchain *)toolchain]];
+    return templates;
+}
+
+- (NSArray<UDTemplate *> *)fileTemplatesForWorkbench:(id<UDWorkbench>)workbench {
+    NSURL *folder = workbench.project.folderURL;
+    OJProject *project = folder ? [OJProject projectAtURL:folder] : nil;
+    if (!project) return @[];
+    OJToolchain *toolchain = [OJToolchain toolchainForProject:project];
+    NSMutableArray<UDTemplate *> *templates = [NSMutableArray array];
+    for (OJTemplate *template in toolchain ? [toolchain classTemplates] : [OJTemplate classTemplates])
+        [templates addObject:[[OJUTemplate alloc] initWithClassTemplate:template project:project]];
+    return templates;
 }
 
 - (const void *)languageFuncForIdentifier:(NSString *)identifier {

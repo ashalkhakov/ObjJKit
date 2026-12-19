@@ -2,7 +2,7 @@
 //  OJUNewProjectDialog.h
 //  Objective-J, the UDCode extension
 //
-//  New Cappuccino Project… (OJUNewProject.xib): a toolchain's template, a
+//  A new Cappuccino project (OJUNewProject.xib): a toolchain's template, a
 //  name and where its folder goes; Create has the toolchain make it.
 //
 
@@ -10,12 +10,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class OJToolchain, OJProject;
+@class OJToolchain, OJProject, OJTemplate;
 
 @interface OJUNewProjectDialog : NSWindowController <NSTextFieldDelegate>
 
 /// Projects of @a toolchain's templates, offered in the folder @a location.
 - (instancetype)initWithToolchain:(OJToolchain *)toolchain location:(NSString *)location;
+/// Projects of @a templates (one: the template UDCode's chooser chose, shown
+/// but not to be changed).
+- (instancetype)initWithToolchain:(OJToolchain *)toolchain templates:(NSArray<OJTemplate *> *)templates location:(NSString *)location;
 
 @property (nonatomic, weak) IBOutlet NSPopUpButton *templatePopUp;
 @property (nonatomic, weak) IBOutlet NSTextField *summaryField;

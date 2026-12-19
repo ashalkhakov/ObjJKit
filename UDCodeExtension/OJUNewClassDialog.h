@@ -2,7 +2,7 @@
 //  OJUNewClassDialog.h
 //  Objective-J, the UDCode extension
 //
-//  New Objective-J Class… (OJUNewClass.xib): what the class starts as, its
+//  A new Objective-J class (OJUNewClass.xib): what the class starts as, its
 //  name and its superclass; Create has the project add its file.
 //
 

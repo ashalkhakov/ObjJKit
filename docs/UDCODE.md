@@ -171,14 +171,16 @@ Arguments tab. Close writes them to the application's
 
 ## New projects and classes
 
-The Editor menu has the extension's commands:
+The extension's templates are in UDCode's template chooser, Xcode's, in
+its Cappuccino section:
 
-- **New Cappuccino Project…** A template of the installed toolchain's
+- **File › New › Project…** (⇧⌘N): the installed toolchain's templates
   (`capp gen --list-templates`: Application, NibApplication, Framework,
-  ThemeDescriptor), a name and the folder to make it in. Create runs
+  ThemeDescriptor). The one chosen asks a name and the folder to make it in
+  (beside the window's project, else the user's documents). Create runs
   `capp gen -t <template> <name>` there and opens the project in a window
   of its own. What capp says when it makes nothing is shown in the dialog.
-- **New Objective-J Class…**, in a Cappuccino project: a class, a view, a
+- **File › New › File from Template…** (⌘N), in a Cappuccino project: a class, a view, a
   view controller, a window controller or a test case, its name and what
   it is a subclass of (empty: the template's `CPObject`, `CPView`, …; a
   class of the project's own is imported). The file, `<Name>.j`, goes in
