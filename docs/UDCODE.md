@@ -159,6 +159,12 @@ folder):
   project's. A script served from no folder here (one the build made) is
   shown from its source map's text, as a framework's is.
 
+Debug › Edit Scheme… edits these as Xcode's scheme editor does: Run's
+Info is the page's `url`, and its Pre-actions hold `serve` as the one Run
+Script (a command line); a page takes no arguments, so there is no
+Arguments tab. Close writes them to the application's
+`.udcode/settings.json`, the rest of it kept.
+
 ## New projects and classes
 
 The Editor menu has the extension's commands:

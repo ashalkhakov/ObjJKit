@@ -61,7 +61,8 @@
 /// The folder's own project's scheme, else one for each application in its
 /// folders (a server's web applications), named as each is.
 - (NSArray<UDScheme *> *)schemes {
-    if (self.cappuccinoProject) return [super schemes];
+    OJProject *itself = self.cappuccinoProject;
+    if (itself) return @[ [[OJUScheme alloc] initWithName:self.name buildSystem:self settings:[self inferredSettings] cappuccinoProject:itself] ];
     NSString *root = self.project.folderURL.path;
     NSMutableArray<UDScheme *> *schemes = [NSMutableArray array];
     for (OJProject *each in [OJProject projectsInFolderURL:self.project.folderURL]) {
@@ -69,8 +70,8 @@
         NSString *path = each.folderURL.path;
         if (![path hasPrefix:[root stringByAppendingString:@"/"]]) continue;
         NSString *folder = [path substringFromIndex:root.length + 1];
-        [schemes addObject:[[UDScheme alloc] initWithName:each.name buildSystem:self
-                                                 settings:[self settingsOfProject:each inFolder:folder]]];
+        [schemes addObject:[[OJUScheme alloc] initWithName:each.name buildSystem:self
+                                                  settings:[self settingsOfProject:each inFolder:folder] cappuccinoProject:each]];
     }
     return schemes;
 }
@@ -98,6 +99,49 @@
                                                                                                   : UDDiagnosticSeverityError
                                                   source:UDDiagnosticSourceBuild];
     return YES;
+}
+
+@end
+
+@implementation OJUScheme
+
+- (instancetype)initWithName:(NSString *)name buildSystem:(UDBuildSystem *)buildSystem settings:(NSDictionary *)settings
+           cappuccinoProject:(OJProject *)project {
+    if ((self = [super initWithName:name buildSystem:buildSystem settings:settings])) _cappuccinoProject = project;
+    return self;
+}
+
+- (id)runOptions {
+    Class optionsClass = NSClassFromString(@"UDSchemeRunOptions"), actionClass = NSClassFromString(@"UDSchemeAction");
+    if (!optionsClass || !actionClass) return nil;
+    OJProject *project = _cappuccinoProject;
+    id options = [[optionsClass alloc] init];
+    [options setValue:@"URL" forKey:@"executableTitle"];
+    [options setValue:project.servedURL forKey:@"executable"];
+    [options setValue:@YES forKey:@"executableEditable"];
+    NSString *page = project.debugPage;
+    if (page) [options setValue:[NSString stringWithFormat:@"%@, served from its folder", page] forKey:@"executablePlaceholder"];
+    [options setValue:@NO forKey:@"takesArguments"];
+    NSMutableArray *actions = [NSMutableArray array];
+    NSArray<NSString *> *serve = project.serveCommand;
+    if (serve) {
+        id action = [[actionClass alloc] init];
+        [action setValue:@"Serve" forKey:@"title"];
+        [action setValue:OJShellCommandLine(serve) forKey:@"script"];
+        [actions addObject:action];
+    }
+    [options setValue:actions forKey:@"preActions"];
+    [options setValue:@1 forKey:@"preActionLimit"];
+    [options setValue:@"What serves the URL: run in the application's folder while its page is open, when nothing answers there."
+               forKey:@"preActionNote"];
+    return options;
+}
+
+- (BOOL)saveRunOptions:(id)options error:(NSError **)error {
+    NSString *url = [[options valueForKey:@"executable"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *script = [[[options valueForKey:@"preActions"] firstObject] valueForKey:@"script"];
+    NSArray<NSString *> *serve = script.length ? [UDProject argumentsOfCommandLine:script] : nil;
+    return [_cappuccinoProject saveServedURL:url serveCommand:serve error:error];
 }
 
 @end

@@ -96,7 +96,9 @@ There are four parts:
   (`-jakefileTextBuildingWithoutFolder:`).
 - **Does:** adds a class's file from a template
   (`-addClassNamed:superclassName:template:error:`), and with a test case
-  keeps its tests out of the build (`-keepFolderOutOfTheBuild:error:`).
+  keeps its tests out of the build (`-keepFolderOutOfTheBuild:error:`);
+  writes the URL it is served at and what serves it to its settings, the
+  rest of them kept (`-saveServedURL:serveCommand:error:`).
 - **Collaborates with:** `OJToolchain`, `OJTemplate`.
 
 ### OJToolchain — service provider
@@ -308,6 +310,15 @@ from any); each says whether it can be chosen there.
   its commands run in its folder. Reads the build's lines with the toolchain's
   `OJBuildOutput`.
 - **Collaborates with:** `OJProject`, `OJToolchain`.
+
+### OJUScheme — interfacer (UDScheme)
+
+- **Knows:** its application (`OJProject`).
+- **Does:** gives Edit Scheme… its run options as Xcode's editor shows
+  them: Info's URL, no arguments, what serves the page as its one
+  pre-action; saves them through its project. UDCode's run options classes
+  are made by name, so the extension loads in an UDCode without them.
+- **Collaborates with:** `OJProject`, `OJUBuildSystem`, which makes it.
 
 ### OJUTestRunner — interfacer (UDTestRunner)
 

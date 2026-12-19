@@ -19,3 +19,20 @@
 @property (nonatomic, readonly) OJProject *cappuccinoProject;
 @property (nonatomic, readonly) OJToolchain *toolchain;
 @end
+
+/// A Cappuccino application's scheme, as Xcode's scheme editor shows it:
+/// Run's Info is the page's URL where something of its own serves it, Run
+/// takes no arguments, and its one Pre-action is what serves it (run in its
+/// folder while the page is open, when nothing answers at the URL). Saved in
+/// its folder's settings ("cappuccino": { "url", "serve" }). Its run options
+/// (UDSchemeRunOptions, UDSchemeAction) are made by name, so that the
+/// extension loads in an UDCode whose SDK has none.
+@interface OJUScheme : UDScheme
+- (instancetype)initWithName:(NSString *)name buildSystem:(UDBuildSystem *)buildSystem settings:(NSDictionary *)settings
+           cappuccinoProject:(OJProject *)project;
+@property (nonatomic, readonly) OJProject *cappuccinoProject;
+/// What Edit Scheme… shows (a UDSchemeRunOptions); nil in an UDCode without them.
+- (id)runOptions;
+/// @a options' URL and pre-action written to its settings.
+- (BOOL)saveRunOptions:(id)options error:(NSError **)error;
+@end
