@@ -215,31 +215,39 @@
     UDProject *project = [[UDProject alloc] initWithFolderURL:[NSURL fileURLWithPath:server]];
     OJUScheme *desk = (OJUScheme *)[[OJUBuildSystem alloc] initWithProject:project].schemes.firstObject;
     id options = desk.runOptions;
-    if (NSClassFromString(@"UDSchemeRunOptions")) {
-        XCTAssertEqualObjects([options valueForKey:@"executableTitle"], @"URL");
-        XCTAssertEqualObjects([options valueForKey:@"executable"], @"http://localhost:8080/desk/");
-        XCTAssertEqualObjects([options valueForKey:@"takesArguments"], @NO);
-        XCTAssertEqualObjects([options valueForKey:@"preActionLimit"], @1);
-        XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"title"], (@[ @"Serve" ]));
-        XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"script"], (@[ @"node ../serve.js 8080 http://127.0.0.1:8081" ]));
-        [options setValue:@"http://localhost:8090/desk/" forKey:@"executable"];
-        [[[options valueForKey:@"preActions"] firstObject] setValue:@"node ../serve.js 8090 'http://127.0.0.1:8082'" forKey:@"script"];
-        NSError *error = nil;
-        XCTAssertTrue([desk saveRunOptions:options error:&error], @"%@", error);
-    } else {
-        XCTAssertNil(options, @"an UDCode without run options");
-        NSArray<NSString *> *serve = @[ @"node", @"../serve.js", @"8090", @"http://127.0.0.1:8082" ];
-        XCTAssertTrue([desk.cappuccinoProject saveServedURL:@"http://localhost:8090/desk/" serveCommand:serve error:NULL]);
+    // UDCode's settings editing reads their text with its JSON grammar
+    BOOL editsSettings = [[[UDLanguageModeRegistry sharedRegistry] modeForIdentifier:@"json"].identifier isEqualToString:@"json"];
+    if (!NSClassFromString(@"UDSchemeRunOptions") || !editsSettings) {
+        if (!NSClassFromString(@"UDSchemeRunOptions")) XCTAssertNil(options, @"an UDCode without run options");
+        [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
+        self.folder = saved;
+        return;
     }
+    XCTAssertEqualObjects([options valueForKey:@"executableTitle"], @"URL");
+    XCTAssertEqualObjects([options valueForKey:@"executable"], @"http://localhost:8080/desk/");
+    XCTAssertEqualObjects([options valueForKey:@"takesArguments"], @NO);
+    XCTAssertEqualObjects([options valueForKey:@"preActionLimit"], @1);
+    XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"title"], (@[ @"Serve" ]));
+    XCTAssertEqualObjects([[options valueForKey:@"preActions"] valueForKey:@"script"], (@[ @"node ../serve.js 8080 http://127.0.0.1:8081" ]));
+    [options setValue:@"http://localhost:8090/desk/" forKey:@"executable"];
+    [[[options valueForKey:@"preActions"] firstObject] setValue:@"node ../serve.js 8090 'http://127.0.0.1:8082'" forKey:@"script"];
+    NSError *error = nil;
+    XCTAssertTrue([desk saveRunOptions:options error:&error], @"%@", error);
     OJProject *app = [OJProject projectAtURL:[NSURL fileURLWithPath:[server stringByAppendingPathComponent:@"Web/Desk"]]];
     XCTAssertEqualObjects(app.servedURL, @"http://localhost:8090/desk/");
     XCTAssertEqualObjects(app.serveCommand, (@[ @"node", @"../serve.js", @"8090", @"http://127.0.0.1:8082" ]));
-    XCTAssertEqualObjects(app.buildCommandLine, @"make -C ../.. web", @"the rest of its settings kept");
-    NSData *data = [NSData dataWithContentsOfFile:[server stringByAppendingPathComponent:@"Web/Desk/.udcode/settings.json"]];
-    XCTAssertEqualObjects([NSJSONSerialization JSONObjectWithData:data options:0 error:NULL][@"editor"], (@{ @"tabSize": @4 }));
-    XCTAssertTrue([app saveServedURL:nil serveCommand:nil error:NULL]);
+    NSString *text = [NSString stringWithContentsOfFile:[server stringByAppendingPathComponent:@"Web/Desk/.udcode/settings.json"]
+                                               encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertTrue([text hasPrefix:@"{ \"cappuccino\": { \"url\": \"http://localhost:8090/desk/\", \"build\": \"make -C ../.. web\", "],
+                  @"the rest of the text as it was:\n%@", text);
+    XCTAssertTrue([text hasSuffix:@"\"editor\": { \"tabSize\": 4 } }"], @"%@", text);
+    [[[options valueForKey:@"preActions"] firstObject] setValue:@"" forKey:@"script"];
+    [options setValue:@"" forKey:@"executable"];
+    XCTAssertTrue([desk saveRunOptions:options error:&error], @"%@", error);
+    app = [OJProject projectAtURL:app.folderURL];
     XCTAssertNil(app.servedURL, @"none: served from its folder");
     XCTAssertNil(app.serveCommand);
+    XCTAssertEqualObjects(app.buildCommandLine, @"make -C ../.. web", @"the rest of its settings kept");
     [[NSFileManager defaultManager] removeItemAtPath:server error:NULL];
     self.folder = saved;
 }

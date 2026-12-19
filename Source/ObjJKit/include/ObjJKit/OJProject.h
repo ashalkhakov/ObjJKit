@@ -92,9 +92,6 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 /// a program without a folder is looked for as a toolchain's tools are);
 /// nil: nothing need start, it is served already.
 @property (nonatomic, readonly, copy, nullable) NSArray<NSString *> *serveCommand;
-/// Its settings say @a url and @a serve from now on (nil: none), the rest of
-/// them as they were; NO, @a error set, when they could not be written.
-- (BOOL)saveServedURL:(nullable NSString *)url serveCommand:(nullable NSArray<NSString *> *)serve error:(NSError **)error;
 /// The command line that builds it, run in its folder ("build"); nil: its
 /// toolchain's.
 @property (nonatomic, readonly, copy, nullable) NSString *buildCommandLine;

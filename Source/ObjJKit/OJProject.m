@@ -248,30 +248,6 @@
     return serve;
 }
 
-- (BOOL)saveServedURL:(NSString *)url serveCommand:(NSArray<NSString *> *)serve error:(NSError **)error {
-    NSString *path = [_folder stringByAppendingPathComponent:@".udcode/settings.json"];
-    NSData *data = [NSData dataWithContentsOfFile:path];
-    id settings = data ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:error] : [NSMutableDictionary dictionary];
-    if (!settings) return NO;
-    if (![settings isKindOfClass:[NSMutableDictionary class]]) {
-        if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:@{ NSFilePathErrorKey: path }];
-        return NO;
-    }
-    NSMutableDictionary *cappuccino = [settings[@"cappuccino"] isKindOfClass:[NSDictionary class]] ? [settings[@"cappuccino"] mutableCopy]
-                                                                                                    : [NSMutableDictionary dictionary];
-    if (url.length) cappuccino[@"url"] = url;
-    else [cappuccino removeObjectForKey:@"url"];
-    if (serve.count) cappuccino[@"serve"] = serve;
-    else [cappuccino removeObjectForKey:@"serve"];
-    if (cappuccino.count) settings[@"cappuccino"] = cappuccino;
-    else [settings removeObjectForKey:@"cappuccino"];
-    NSData *written = [NSJSONSerialization dataWithJSONObject:settings options:NSJSONWritingPrettyPrinted error:error];
-    if (!written) return NO;
-    if (![[NSFileManager defaultManager] createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES
-                                                    attributes:nil error:error]) return NO;
-    return [written writeToFile:path options:NSDataWritingAtomic error:error];
-}
-
 - (NSString *)buildCommandLine {
     id build = self.cappuccinoSettings[@"build"];
     return [build isKindOfClass:[NSString class]] && [build length] ? build : nil;

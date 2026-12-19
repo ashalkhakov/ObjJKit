@@ -103,6 +103,11 @@
 
 @end
 
+/// UDCode's settings editing, where its SDK has it.
+@interface UDProject (OJUSettingsValues)
+- (BOOL)setSettingsValue:(id)value atPath:(NSArray<NSString *> *)path error:(NSError **)error;
+@end
+
 @implementation OJUScheme
 
 - (instancetype)initWithName:(NSString *)name buildSystem:(UDBuildSystem *)buildSystem settings:(NSDictionary *)settings
@@ -141,7 +146,13 @@
     NSString *url = [[options valueForKey:@"executable"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     NSString *script = [[[options valueForKey:@"preActions"] firstObject] valueForKey:@"script"];
     NSArray<NSString *> *serve = script.length ? [UDProject argumentsOfCommandLine:script] : nil;
-    return [_cappuccinoProject saveServedURL:url serveCommand:serve error:error];
+    UDProject *settings = [[UDProject alloc] initWithFolderURL:_cappuccinoProject.folderURL];
+    if (![settings respondsToSelector:@selector(setSettingsValue:atPath:error:)]) {
+        if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
+        return NO;
+    }
+    return [settings setSettingsValue:url.length ? url : nil atPath:@[ @"cappuccino", @"url" ] error:error]
+        && [settings setSettingsValue:serve atPath:@[ @"cappuccino", @"serve" ] error:error];
 }
 
 @end

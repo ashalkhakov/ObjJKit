@@ -24,7 +24,8 @@
 /// Run's Info is the page's URL where something of its own serves it, Run
 /// takes no arguments, and its one Pre-action is what serves it (run in its
 /// folder while the page is open, when nothing answers at the URL). Saved in
-/// its folder's settings ("cappuccino": { "url", "serve" }). Its run options
+/// its folder's settings ("cappuccino": { "url", "serve" }), each value
+/// edited in their text by UDCode's UDProject. Its run options
 /// (UDSchemeRunOptions, UDSchemeAction) are made by name, so that the
 /// extension loads in an UDCode whose SDK has none.
 @interface OJUScheme : UDScheme
