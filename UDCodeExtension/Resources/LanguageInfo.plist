@@ -2,6 +2,49 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>contributes</key>
+	<dict>
+		<key>commands</key>
+		<array>
+			<dict>
+				<key>command</key>
+				<string>objj.newProject</string>
+				<key>shortTitle</key>
+				<string>Cappuccino Project…</string>
+				<key>title</key>
+				<string>New Cappuccino Project…</string>
+			</dict>
+			<dict>
+				<key>command</key>
+				<string>objj.newClass</string>
+				<key>shortTitle</key>
+				<string>Cappuccino Class…</string>
+				<key>title</key>
+				<string>New Cappuccino Class…</string>
+			</dict>
+		</array>
+		<key>menus</key>
+		<dict>
+			<key>file/newFile</key>
+			<array>
+				<dict>
+					<key>command</key>
+					<string>objj.newClass</string>
+					<key>group</key>
+					<string>Cappuccino</string>
+				</dict>
+			</array>
+			<key>file/newProject</key>
+			<array>
+				<dict>
+					<key>command</key>
+					<string>objj.newProject</string>
+					<key>group</key>
+					<string>Cappuccino</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>languageModes</key>
 	<array>
 		<dict>

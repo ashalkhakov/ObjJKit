@@ -24,7 +24,7 @@ ObjectiveJ_OBJC_FILES = \
 	OJUExtension.m \
 	OJUNewClassDialog.m \
 	OJUNewProjectDialog.m \
-	OJUTemplate.m \
+	OJUCommands.m \
 	OJUTestRunner.m
 ObjectiveJ_RESOURCE_FILES = \
 	Resources/LanguageInfo.plist \

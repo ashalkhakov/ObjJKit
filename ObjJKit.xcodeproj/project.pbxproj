@@ -40,7 +40,7 @@
 		44E9C80591F6F089D10DD79C /* OJLanguageServer.m */ = { isa = PBXBuildFile; fileRef = 89835E554470647AA3251F24 /* OJLanguageServer.m */; };
 		4D8ED551F7B44CAD15A38573 /* OJUBrowserDebugger.m */ = { isa = PBXBuildFile; fileRef = 228F2950978C2B5D33E25EA0 /* OJUBrowserDebugger.m */; };
 		52C0B3DDBCB4A961FC846A2B /* LanguageInfo.plist */ = { isa = PBXBuildFile; fileRef = 4ECFA44188876ABF8AD66F95 /* LanguageInfo.plist */; };
-		54686843130E8D27C010C017 /* OJUTemplate.m */ = { isa = PBXBuildFile; fileRef = 5D6767F9E43CA59DB976609C /* OJUTemplate.m */; };
+		54686843130E8D27C010C017 /* OJUCommands.m */ = { isa = PBXBuildFile; fileRef = 5D6767F9E43CA59DB976609C /* OJUCommands.m */; };
 		56A2CEBC2568B3A489F25E1E /* ObjJKit.framework */ = { isa = PBXBuildFile; fileRef = 7809D44CCD0CA054510430F2 /* ObjJKit.framework */; };
 		56FEED8C2D3D4642E88329DE /* OJUTestRunner.m */ = { isa = PBXBuildFile; fileRef = 8427A6EC264C83D336CA1409 /* OJUTestRunner.m */; };
 		5A30C3A08333D19374D234C5 /* OJUNewClassDialog.m */ = { isa = PBXBuildFile; fileRef = B068C22474CE2BC4ACCE423A /* OJUNewClassDialog.m */; };
@@ -104,8 +104,8 @@
 		EA4392C8504D2A44BE693907 /* OJDebugAdapter.m */ = { isa = PBXBuildFile; fileRef = 6336DAE7B76BC2D1B8372228 /* OJDebugAdapter.m */; };
 		EAFB53BA36801F159B0207BA /* Fixtures */ = { isa = PBXBuildFile; fileRef = 2C1FFD18B41CE239F7C81753 /* Fixtures */; };
 		EDFFACC541EDE3318F1C7924 /* OJSourceIndex.h */ = { isa = PBXBuildFile; fileRef = 71665D62180454A014174EDF /* OJSourceIndex.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		EE69ADD5B9605D77E120E9BB /* OJUTemplate.m */ = { isa = PBXBuildFile; fileRef = 5D6767F9E43CA59DB976609C /* OJUTemplate.m */; };
-		F1B0C32896C25769981CD62A /* OJUTemplateTests.m */ = { isa = PBXBuildFile; fileRef = FB92C2CC87FB5C7D0933028A /* OJUTemplateTests.m */; };
+		EE69ADD5B9605D77E120E9BB /* OJUCommands.m */ = { isa = PBXBuildFile; fileRef = 5D6767F9E43CA59DB976609C /* OJUCommands.m */; };
+		F1B0C32896C25769981CD62A /* OJUCommandsTests.m */ = { isa = PBXBuildFile; fileRef = FB92C2CC87FB5C7D0933028A /* OJUCommandsTests.m */; };
 		F2D517C6BAD8C9BD9AD93664 /* ObjJKit.framework */ = { isa = PBXBuildFile; fileRef = 7809D44CCD0CA054510430F2 /* ObjJKit.framework */; };
 		F32415D70815FF6E41AC5CCB /* OJUExtension.m */ = { isa = PBXBuildFile; fileRef = 151AD2FEA5C5B667DA28166B /* OJUExtension.m */; };
 		F9995D8FD57AE38D73521E64 /* OJUNewClass.xib */ = { isa = PBXBuildFile; fileRef = 8C290C9FC306A21020F29C6F /* OJUNewClass.xib */; };
@@ -222,7 +222,7 @@
 		512C25105F518A3F31336683 /* OJWebSocket.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJWebSocket.h; path = "Source/objj-dap/OJWebSocket.h"; sourceTree = "<group>"; };
 		563B172AA6B1444D2E0AC95F /* OJQueriesTests.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJQueriesTests.m; path = Tests/OJQueriesTests.m; sourceTree = "<group>"; };
 		57A71A106AC35E1DA8AD4F94 /* OJCompletion.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJCompletion.h; path = "Source/objj-lsp/OJCompletion.h"; sourceTree = "<group>"; };
-		5D6767F9E43CA59DB976609C /* OJUTemplate.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJUTemplate.m; path = UDCodeExtension/OJUTemplate.m; sourceTree = "<group>"; };
+		5D6767F9E43CA59DB976609C /* OJUCommands.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJUCommands.m; path = UDCodeExtension/OJUCommands.m; sourceTree = "<group>"; };
 		6336DAE7B76BC2D1B8372228 /* OJDebugAdapter.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJDebugAdapter.m; path = "Source/objj-dap/OJDebugAdapter.m"; sourceTree = "<group>"; };
 		667D39271D3159BF0464A34E /* ObjectiveJ.bundle */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ObjectiveJ.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		6907BD88E725E49CCB43B593 /* ObjJKitTests.xctest */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ObjJKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -236,7 +236,7 @@
 		78A104796FD88BF57B007E39 /* OJSourceFile.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJSourceFile.h; path = Source/ObjJKit/include/ObjJKit/OJSourceFile.h; sourceTree = "<group>"; };
 		79A1671EF8F642E9ACB97011 /* LSPServerKit.xcframework */ = { isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LSPServerKit.xcframework; path = .deps/LSPServerKit.xcframework; sourceTree = "<group>"; };
 		7A1FE145D837D9DE939957E1 /* OJDeclarationPrivate.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJDeclarationPrivate.h; path = Source/ObjJKit/OJDeclarationPrivate.h; sourceTree = "<group>"; };
-		7AE476D62A742A4DAF89D93A /* OJUTemplate.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJUTemplate.h; path = UDCodeExtension/OJUTemplate.h; sourceTree = "<group>"; };
+		7AE476D62A742A4DAF89D93A /* OJUCommands.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJUCommands.h; path = UDCodeExtension/OJUCommands.h; sourceTree = "<group>"; };
 		7B25C1A98D5C469EB2D51E33 /* OJWorkspace.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJWorkspace.m; path = "Source/objj-lsp/OJWorkspace.m"; sourceTree = "<group>"; };
 		7DDA0A168844DE1EA5153F8E /* highlights-objj.scm */ = { isa = PBXFileReference; lastKnownFileType = text; name = "highlights-objj.scm"; path = "UDCodeExtension/Resources/highlights-objj.scm"; sourceTree = "<group>"; };
 		7E354866E0C3E2C869AAEC3F /* OJUTests.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJUTests.m; path = UDCodeExtension/Tests/OJUTests.m; sourceTree = "<group>"; };
@@ -288,7 +288,7 @@
 		EA4E39E4B9ADED167FBD37B7 /* OJCompletion.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJCompletion.m; path = "Source/objj-lsp/OJCompletion.m"; sourceTree = "<group>"; };
 		ED3E5BAED3F931DBFC59549A /* OJTemplate.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJTemplate.m; path = Source/ObjJKit/OJTemplate.m; sourceTree = "<group>"; };
 		FB48B3570C9ADD1BDE163ADE /* OJUExtension.h */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OJUExtension.h; path = UDCodeExtension/OJUExtension.h; sourceTree = "<group>"; };
-		FB92C2CC87FB5C7D0933028A /* OJUTemplateTests.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJUTemplateTests.m; path = UDCodeExtension/Tests/OJUTemplateTests.m; sourceTree = "<group>"; };
+		FB92C2CC87FB5C7D0933028A /* OJUCommandsTests.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJUCommandsTests.m; path = UDCodeExtension/Tests/OJUCommandsTests.m; sourceTree = "<group>"; };
 		FCE5067D9379F5F38472F4BD /* OJLanguageServerTests.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJLanguageServerTests.m; path = Tests/OJLanguageServerTests.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -410,7 +410,7 @@
 		49707794A8924E9A7549E42A /* Tests */ = {
 			isa = PBXGroup;
 			children = (
-				FB92C2CC87FB5C7D0933028A /* OJUTemplateTests.m */,
+				FB92C2CC87FB5C7D0933028A /* OJUCommandsTests.m */,
 				B43CDAC2CAD34A151D8F5A79 /* OJUProjectTests.m */,
 				7E354866E0C3E2C869AAEC3F /* OJUTests.m */,
 			);
@@ -508,8 +508,8 @@
 				228F2950978C2B5D33E25EA0 /* OJUBrowserDebugger.m */,
 				9A7826281244B30C21F5E7EB /* OJUBuildSystem.h */,
 				74FE28F701BD8D6E58C01B60 /* OJUBuildSystem.m */,
-				7AE476D62A742A4DAF89D93A /* OJUTemplate.h */,
-				5D6767F9E43CA59DB976609C /* OJUTemplate.m */,
+				7AE476D62A742A4DAF89D93A /* OJUCommands.h */,
+				5D6767F9E43CA59DB976609C /* OJUCommands.m */,
 				FB48B3570C9ADD1BDE163ADE /* OJUExtension.h */,
 				151AD2FEA5C5B667DA28166B /* OJUExtension.m */,
 				8C290C9FC306A21020F29C6F /* OJUNewClass.xib */,
@@ -753,7 +753,7 @@
 			files = (
 				1DAAEA72D35F2A9C2CF997DB /* OJUBrowserDebugger.m */,
 				308A33FE40850B5F47C04024 /* OJUBuildSystem.m */,
-				EE69ADD5B9605D77E120E9BB /* OJUTemplate.m */,
+				EE69ADD5B9605D77E120E9BB /* OJUCommands.m */,
 				8AFE19AE29AFD48A85C66FD0 /* OJUExtension.m */,
 				5A30C3A08333D19374D234C5 /* OJUNewClassDialog.m */,
 				438AD20EF5461C905F86035E /* OJUNewProjectDialog.m */,
@@ -819,12 +819,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F1B0C32896C25769981CD62A /* OJUTemplateTests.m */,
+				F1B0C32896C25769981CD62A /* OJUCommandsTests.m */,
 				3EAA956E4892236699E6183C /* OJUProjectTests.m */,
 				2AB7FE1B9B1D3114A6FAE4D0 /* OJUTests.m */,
 				4D8ED551F7B44CAD15A38573 /* OJUBrowserDebugger.m */,
 				DD11E823E72E18401DA229FE /* OJUBuildSystem.m */,
-				54686843130E8D27C010C017 /* OJUTemplate.m */,
+				54686843130E8D27C010C017 /* OJUCommands.m */,
 				F32415D70815FF6E41AC5CCB /* OJUExtension.m */,
 				986B072D8F1DD55E4F445C83 /* OJUNewClassDialog.m */,
 				36995F383A7920A0E9D47018 /* OJUNewProjectDialog.m */,

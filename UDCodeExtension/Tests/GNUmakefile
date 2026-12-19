@@ -18,11 +18,11 @@ ObjectiveJTests_STANDARD_INSTALL = no
 
 ObjectiveJTests_OBJC_FILES = \
 	OJUProjectTests.m \
-	OJUTemplateTests.m \
+	OJUCommandsTests.m \
 	OJUTests.m \
 	../OJUBrowserDebugger.m \
 	../OJUBuildSystem.m \
-	../OJUTemplate.m \
+	../OJUCommands.m \
 	../OJUExtension.m \
 	../OJUNewClassDialog.m \
 	../OJUNewProjectDialog.m \

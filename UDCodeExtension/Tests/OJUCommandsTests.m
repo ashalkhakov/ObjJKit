@@ -1,10 +1,10 @@
 //
-//  OJUTemplateTests.m
+//  OJUCommandsTests.m
 //  ObjectiveJTests
 //
-//  The extension's templates in UDCode's chooser and their dialogs: the
-//  XIBs load connected, and what is typed makes a project's class or says
-//  why not.
+//  The extension's commands in File › New's menus and their dialogs: the
+//  commands declared and registered, the XIBs load connected, and what is
+//  typed makes a project's class or says why not.
 //
 
 #import <XCTest/XCTest.h>
@@ -12,11 +12,11 @@
 #import <ObjJKit/ObjJKit.h>
 #import <objc/runtime.h>
 #import "OJUExtension.h"
-#import "OJUTemplate.h"
+#import "OJUCommands.h"
 #import "OJUNewClassDialog.h"
 #import "OJUNewProjectDialog.h"
 
-/// A window as the templates ask one: its project.
+/// A window as the commands ask one: its project.
 @interface OJUTestWorkbench : NSObject
 @property (nonatomic, strong, nullable) UDProject *project;
 @end
@@ -25,12 +25,12 @@
 - (NSWindow *)window { return nil; }
 @end
 
-@interface OJUTemplateTests : XCTestCase
+@interface OJUCommandsTests : XCTestCase
 @property (nonatomic, copy) NSString *folder;
 @property (nonatomic, strong) OJUTestWorkbench *workbench;
 @end
 
-@implementation OJUTemplateTests
+@implementation OJUCommandsTests
 
 - (void)write:(NSString *)text to:(NSString *)name {
     NSString *path = [self.folder stringByAppendingPathComponent:name];
@@ -60,20 +60,25 @@
     [(id)field.delegate controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:field]];
 }
 
-/// File › New › File from Template…: a class of each class template, in
-/// the Cappuccino section, for a Cappuccino project only.
-- (void)testAProjectsFileTemplatesAreItsClasses {
-    OJUExtension *extension = [[OJUExtension alloc] init];
-    NSArray<UDTemplate *> *templates = [extension fileTemplatesForWorkbench:(id<UDWorkbench>)self.workbench];
-    XCTAssertEqualObjects([templates valueForKey:@"name"], [[OJTemplate classTemplates] valueForKey:@"name"]);
-    for (UDTemplate *template in templates) XCTAssertEqualObjects(template.section, @"Cappuccino");
-    XCTAssertEqualObjects(templates.firstObject.summary, @"A class of Foundation's CPObject.");
-    XCTAssertTrue([templates.firstObject isKindOfClass:[OJUTemplate class]]);
-    XCTAssertEqualObjects([(OJUTemplate *)templates.firstObject template].name, @"Class");
-    [[NSFileManager defaultManager] removeItemAtPath:[self.folder stringByAppendingPathComponent:@"Info.plist"] error:NULL];
-    XCTAssertEqualObjects([extension fileTemplatesForWorkbench:(id<UDWorkbench>)self.workbench], @[], @"no other folder's");
-    self.workbench.project = nil;
-    XCTAssertEqualObjects([extension fileTemplatesForWorkbench:(id<UDWorkbench>)self.workbench], @[]);
+/// New Cappuccino Project… in File › New › Project…'s menu, New Cappuccino
+/// Class… in File from Template…'s, as LanguageInfo.plist declares them;
+/// their handlers registered as the extension loads.
+- (void)testTheCommandsAreInFileNewsMenus {
+    NSString *path = [[NSBundle bundleForClass:[OJUCommandsTests class]] pathForResource:@"LanguageInfo" ofType:@"plist"];
+    NSDictionary *contributes = [NSDictionary dictionaryWithContentsOfFile:path][@"contributes"];
+    XCTAssertNotNil(contributes, @"%@", path);
+    UDCommandRegistry *commands = [[UDCommandRegistry alloc] init];
+    [commands addContributions:contributes source:@"Objective-J"];
+    NSArray<UDMenuEntry *> *projects = [commands entriesOfMenu:UDMenuNewProject], *files = [commands entriesOfMenu:UDMenuNewFile];
+    XCTAssertEqualObjects([projects valueForKey:@"command"], @[ OJUNewProjectCommand ]);
+    XCTAssertEqualObjects([projects valueForKey:@"title"], @[ @"Cappuccino Project…" ]);
+    XCTAssertEqualObjects([files valueForKey:@"command"], @[ OJUNewClassCommand ]);
+    XCTAssertEqualObjects([files valueForKey:@"title"], @[ @"Cappuccino Class…" ]);
+    XCTAssertEqualObjects([[projects arrayByAddingObjectsFromArray:files] valueForKey:@"group"], (@[ @"Cappuccino", @"Cappuccino" ]));
+
+    [[[OJUExtension alloc] init] extensionDidLoad:[NSBundle bundleForClass:[OJUCommandsTests class]]];
+    XCTAssertTrue([[UDCommandRegistry sharedRegistry] hasCommand:OJUNewProjectCommand]);
+    XCTAssertTrue([[UDCommandRegistry sharedRegistry] hasCommand:OJUNewClassCommand]);
 }
 
 - (void)testANewClassIsAFileOfTheProject {
@@ -147,11 +152,8 @@
     OJUNewProjectDialog *dialog = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain location:self.folder];
     XCTAssertNotNil(dialog.window);
     XCTAssertEqualObjects(dialog.templatePopUp.itemTitles, (@[ @"Application", @"NibApplication" ]));
-    // the chooser's: one template, shown but not to be changed
-    OJUTemplate *chosen = [[OJUTemplate alloc] initWithProjectTemplate:[toolchain projectTemplates][1] toolchain:toolchain];
-    XCTAssertEqualObjects(chosen.name, @"NibApplication");
-    XCTAssertEqualObjects(chosen.section, @"Cappuccino");
-    OJUNewProjectDialog *one = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain templates:@[ chosen.template ] location:self.folder];
+    // one template: shown but not to be changed
+    OJUNewProjectDialog *one = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain templates:@[ [toolchain projectTemplates][1] ] location:self.folder];
     XCTAssertNotNil(one.window);
     XCTAssertEqualObjects(one.templatePopUp.itemTitles, @[ @"NibApplication" ]);
     XCTAssertFalse([one.templatePopUp isEnabled]);

@@ -298,16 +298,16 @@ There are four parts:
 ## Cards: Objective-J, the UDCode extension
 
 The mode is `objj`: `.j` files and files named `Jakefile` or ending in
-`.jake`. Its project templates are offered whatever is open (a project is
-made from any window, or from none); its class templates in a Cappuccino
-project.
+`.jake`. Its commands are in File › New's menus, declared in its
+LanguageInfo.plist's `contributes` as a VS Code extension's are: a project
+is made from any window, or from none; a class in a Cappuccino project's
+window.
 
 ### OJUExtension — interfacer
 
 - **Does:** answers UDCode (`UDExtension`): the grammar; `objj-lsp`'s
-  command; its build system, debugger and test runners; its templates
-  (`OJUTemplate`s): the installed toolchain's project templates, and a
-  Cappuccino project's class templates.
+  command; its build system, debugger and test runners; registers its
+  commands as it loads (`OJUCommands`).
 
 ### OJUBuildSystem — interfacer (UDBuildSystem)
 
@@ -354,15 +354,17 @@ project.
   is run as it is (`+programAtPath:`). Run Without Debugging is the same
   launch, with noDebug.
 
-### OJUTemplate — interfacer (UDTemplate)
+### OJUCommands — interfacer (UDCode's commands)
 
-- **Knows:** ObjJKit's template it stands for, and the toolchain that makes
-  its project or the project its class is added to.
-- **Does:** shows in UDCode's chooser (its name, the Cappuccino section,
-  the template's summary); when chosen, runs its dialog on that template
-  alone and gives UDCode what was made: a project's folder, which opens in
-  a window of its own; a class's file, which opens in a tab.
-- **Collaborates with:** the dialogs, `OJToolchain`, `OJProject`.
+- **Knows:** the extension's commands, `objj.newProject` and
+  `objj.newClass`, and their handlers.
+- **Does:** registers them with UDCode's `UDCommandRegistry`; when one is
+  run for a window, finds what it needs (the installed toolchain; the
+  window's Cappuccino project), says so when there is none, runs its
+  dialog on every template, and opens what was made with UDCode's commands:
+  a project's folder (`vscode.openFolder`), a class's file (`vscode.open`).
+- **Collaborates with:** the dialogs, `OJToolchain`, `OJProject`,
+  `UDCommandRegistry`.
 
 ### OJUNewProjectDialog, OJUNewClassDialog — controllers
 
