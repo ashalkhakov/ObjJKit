@@ -45,7 +45,10 @@ Foundation and AppKit without their sources.
 ## A Cappuccino project
 
 A folder with Cappuccino's `Info.plist` (its keys are `CP…`) and a Jakefile
-or a `main.j` is a Cappuccino project (`OJProject`), and UDCode's build
+or a `main.j` is a Cappuccino project (`OJProject`). A framework's
+checkout is one too: its Jakefile names the `Info.plist` in the
+framework's folder (`setInfoPlistPath("CoreData/Info.plist")`), and its
+tests are in `Tests/` beside it. UDCode's build
 system for it is the extension's (`OJUBuildSystem`, "Cappuccino"). Its
 commands are its toolchain's (`OJToolchain`): the one
 `.udcode/settings.json` names,

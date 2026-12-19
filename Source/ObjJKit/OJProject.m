@@ -20,19 +20,35 @@
     return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
 }
 
+- (NSDictionary *)cappuccinoInfoAt:(NSString *)name {
+    if (!name.length || name.isAbsolutePath) return nil;
+    NSData *data = [NSData dataWithContentsOfFile:[_folder stringByAppendingPathComponent:name]];
+    id info = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+    if (![info isKindOfClass:[NSDictionary class]]) return nil;
+    for (NSString *key in info) {
+        if ([key hasPrefix:@"CP"]) return info;
+    }
+    return nil;
+}
+
+/// The Info.plist a Jakefile's framework or application task names (setInfoPlistPath("CoreData/Info.plist")).
+- (NSString *)infoPlistPathOfJakefile {
+    NSString *text = _jakefilePath ? [NSString stringWithContentsOfFile:_jakefilePath encoding:NSUTF8StringEncoding error:NULL] : nil;
+    if (!text) return nil;
+    NSRegularExpression *named = [NSRegularExpression regularExpressionWithPattern:@"setInfoPlistPath\\(\\s*[\"']([^\"']+)[\"']\\s*\\)" options:0 error:NULL];
+    NSTextCheckingResult *found = [named firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    return found ? [text substringWithRange:[found rangeAtIndex:1]] : nil;
+}
+
 - (instancetype)initWithFolderURL:(NSURL *)folder {
     if (!(self = [super init])) return nil;
     // as it is named: what names its files elsewhere names them the same
     _folder = [folder.path copy];
     _folderURL = [NSURL fileURLWithPath:_folder isDirectory:YES];
-    NSData *data = [NSData dataWithContentsOfFile:[_folder stringByAppendingPathComponent:@"Info.plist"]];
-    id info = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
-    if (![info isKindOfClass:[NSDictionary class]]) return nil;
-    BOOL cappuccinos = NO;
-    for (NSString *key in info) cappuccinos = cappuccinos || [key hasPrefix:@"CP"];
-    if (!cappuccinos) return nil;
-    _info = info;
     _jakefilePath = [[self existing:@"Jakefile"] ?: [self existing:@"Jakefile.j"] copy];
+    NSDictionary *info = [self cappuccinoInfoAt:@"Info.plist"] ?: [self cappuccinoInfoAt:[self infoPlistPathOfJakefile]];
+    if (!info) return nil;
+    _info = info;
     _mainFilePath = [[self existing:@"main.j"] copy];
     if (!_jakefilePath && !_mainFilePath) return nil;
     return self;

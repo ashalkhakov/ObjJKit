@@ -21,7 +21,8 @@ typedef NS_ENUM(NSInteger, OJProjectKind) {
 @interface OJProject : NSObject
 
 /// The project @a folder is; nil: it is no Cappuccino project (it has no
-/// Info.plist of Cappuccino's, or neither a Jakefile nor a main file).
+/// Info.plist of Cappuccino's, neither its own nor the one its Jakefile's
+/// setInfoPlistPath names, or neither a Jakefile nor a main file).
 + (nullable instancetype)projectAtURL:(NSURL *)folder;
 /// The projects of @a folder: itself when it is one, else those in its
 /// folders, three deep (a server's folder with its web applications in

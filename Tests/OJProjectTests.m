@@ -63,6 +63,21 @@
     XCTAssertEqualObjects(framework.debugPage, @"index.html");
 }
 
+- (void)testAFrameworksCheckoutIsOneByTheInfoPlistItsJakefileNames {
+    NSFileManager *files = [NSFileManager defaultManager];
+    [files removeItemAtPath:[self path:@"Info.plist"] error:NULL];
+    [files removeItemAtPath:[self path:@"main.j"] error:NULL];
+    XCTAssertNil([OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]]);
+    OJWrite(@"{ CPBundleName = Kit; CPBundlePackageType = FMWK; }", [self path:@"Kit/Info.plist"]);
+    OJWrite(@"framework (\"Kit\", function(task)\n{\n    task.setInfoPlistPath( \"Kit/Info.plist\" );\n});\n", [self path:@"Jakefile"]);
+    OJWrite(@"@import <OJUnit/OJTestCase.j>\n", [self path:@"Tests/KitTest.j"]);
+    OJProject *checkout = [OJProject projectAtURL:[NSURL fileURLWithPath:self.folder]];
+    XCTAssertEqualObjects(checkout.name, @"Kit");
+    XCTAssertEqual(checkout.kind, OJProjectKindFramework);
+    XCTAssertEqualObjects(checkout.testFiles, (@[ [self path:@"Test/HelloTest.j"], [self path:@"Tests/KitTest.j"] ]));
+    XCTAssertEqualObjects([[OJProject projectsInFolderURL:[NSURL fileURLWithPath:self.folder]] valueForKeyPath:@"name"], @[ @"Kit" ]);
+}
+
 - (void)testItsSourcesAreItsOwn {
     OJWrite(@"// built\n", [self path:@"Build/Debug/Hello/Built.j"]);
     OJWrite(@"// a package's\n", [self path:@"node_modules/pkg/Pkg.j"]);

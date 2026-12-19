@@ -77,7 +77,8 @@ There are four parts:
 ### OJProject — information holder
 
 - **Knows:** its folder; its `Info.plist` (the bundle's name, its principal
-  class); its Jakefile, if it has one; its main file and its pages
+  class), its own or the one its Jakefile's `setInfoPlistPath` names (a
+  framework's checkout: `CoreData/Info.plist`); its Jakefile, if it has one; its main file and its pages
   (`index.html`, `index-debug.html`); the folders its frameworks are in
   (`Frameworks`, `Frameworks/Debug`, `package.json`'s `objj-frameworks`);
   its source files and its test files (`…Test.j` in `Test` or `Tests`);
