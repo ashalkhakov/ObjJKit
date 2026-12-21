@@ -182,8 +182,12 @@
     NSString *server = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
     NSString *saved = self.folder;
     [[NSFileManager defaultManager] createDirectoryAtPath:server withIntermediateDirectories:YES attributes:nil error:NULL];
+#ifdef _WIN32
+    self.folder = server;
+#else
     char real[PATH_MAX];
     self.folder = realpath(server.fileSystemRepresentation, real) ? @(real) : server;
+#endif
     [self write:@"server: tool.make\n" to:@"GNUmakefile"];
     [self write:@"{ CPBundleName = Desk; }" to:@"Web/Desk/Info.plist"];
     [self write:@"" to:@"Web/Desk/main.j"];
