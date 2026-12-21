@@ -173,11 +173,11 @@ NSString *const OJUTestKind = @"ojunit";
 }
 
 - (BOOL)readLine:(NSString *)line inCatalog:(UDTestCatalog *)catalog failure:(UDTestFailure **)failure {
-    if (!_output) {
-        OJProject *project = self.cappuccinoProjects.firstObject;
-        _output = project ? [[OJToolchain toolchainForProject:project] testOutput] : nil;
-        if (!_output) return NO;
+    for (OJProject *project in self.cappuccinoProjects) {
+        if (_output) break;
+        _output = [[OJToolchain toolchainForProject:project] testOutput];
     }
+    if (!_output) return NO;
     OJTestEvent *event = [_output eventOfLine:line];
     if (!event) return NO;
     switch (event.kind) {
