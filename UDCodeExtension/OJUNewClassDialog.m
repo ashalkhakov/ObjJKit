@@ -27,6 +27,7 @@
     [super windowDidLoad];
     [self.templatePopUp removeAllItems];
     [self.templatePopUp addItemsWithTitles:[_templates valueForKey:@"name"]];
+    self.templatePopUp.enabled = _templates.count > 1;
     [self templateChanged:nil];
 }
 

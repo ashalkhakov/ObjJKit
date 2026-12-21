@@ -2,8 +2,12 @@
 //  OJUCommands.h
 //  Objective-J, the UDCode extension
 //
-//  A window's Cappuccino commands, the Editor menu's items of the extension
-//  (OJUMenu.xib): New Cappuccino Project…, New Objective-J Class….
+//  The extension's commands (LanguageInfo.plist's contributes): New
+//  Cappuccino Project… (objj.newProject, File › New › Project…'s), a project
+//  of one of the installed toolchain's templates, made in
+//  OJUNewProjectDialog and opened; New Cappuccino Class… (objj.newClass,
+//  File › New › File from Template…'s), a class added to the window's
+//  Cappuccino project in OJUNewClassDialog and opened in a tab.
 //
 
 #import <AppKit/AppKit.h>
@@ -11,21 +15,22 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class OJProject;
+extern NSString *const OJUNewProjectCommand;
+extern NSString *const OJUNewClassCommand;
 
 @interface OJUCommands : NSObject
 
-- (instancetype)initWithWorkbench:(id<UDWorkbench>)workbench;
-- (instancetype)init NS_UNAVAILABLE;
+/// Their handlers, registered with UDCode's (as the extension loads).
++ (void)registerCommands;
 
-@property (nonatomic, strong, nullable) IBOutlet NSMenu *menu;
-/// The menu's items, taken out of it: UDCode puts them in its Editor menu.
-@property (nonatomic, readonly, copy) NSArray<NSMenuItem *> *menuItems;
-/// The window's project, when it is a Cappuccino one.
-@property (nonatomic, readonly, nullable) OJProject *project;
-
-- (IBAction)newProject:(nullable id)sender;
-- (IBAction)newClass:(nullable id)sender;
+/// New Cappuccino Project…: the project made beside @a workbench's (else in
+/// the user's documents), opened; nil when cancelled, or no toolchain is
+/// installed (said).
++ (nullable NSURL *)makeProjectForWorkbench:(nullable id<UDWorkbench>)workbench;
+/// New Cappuccino Class…: the class's file made in @a workbench's project,
+/// opened in it; nil when cancelled, or the window's is no Cappuccino
+/// project (said).
++ (nullable NSURL *)makeClassForWorkbench:(nullable id<UDWorkbench>)workbench;
 
 @end
 

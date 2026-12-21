@@ -45,19 +45,6 @@ static struct sockaddr_in OJLocalAddress(uint16_t port) {
     return address;
 }
 
-uint16_t OJFreeLocalPort(void) {
-    OJStartSockets();
-    OJSocket listener = socket(AF_INET, SOCK_STREAM, 0);
-    if (listener == OJNoSocket) return 0;
-    struct sockaddr_in address = OJLocalAddress(0);
-    socklen_t length = sizeof address;
-    uint16_t port = 0;
-    if (bind(listener, (struct sockaddr *)&address, sizeof address) == 0
-        && getsockname(listener, (struct sockaddr *)&address, &length) == 0) port = ntohs(address.sin_port);
-    OJCloseSocket(listener);
-    return port;
-}
-
 static OJSocket OJConnectedSocket(uint16_t port) {
     OJStartSockets();
     OJSocket connection = socket(AF_INET, SOCK_STREAM, 0);

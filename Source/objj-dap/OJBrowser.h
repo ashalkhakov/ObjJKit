@@ -4,7 +4,8 @@
 //
 //  A browser that speaks the Chrome DevTools Protocol (Chrome, Chromium,
 //  Edge, Brave), started for one debugging session: its own profile, one
-//  page, commands sent to the page and its events delivered.
+//  page, commands sent to the page and its events delivered. Or Node's
+//  inspector, which speaks the same, of a process started by another.
 //
 
 #import <Foundation/Foundation.h>
@@ -24,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The browser at @a path; what it answers and its events come on @a queue.
 - (instancetype)initWithPath:(NSString *)path queue:(dispatch_queue_t)queue;
+/// The inspector of the Node process that listens on @a port of this
+/// machine, which it neither starts nor ends.
+- (instancetype)initWithInspectorPort:(uint16_t)port queue:(dispatch_queue_t)queue;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// No window (tests).
@@ -33,14 +37,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// It ended: quit by the user, or gone.
 @property (nonatomic, copy, nullable) void (^closeHandler)(void);
 
-/// Starts it on an empty page and connects to the page. NO: it did not
-/// start or did not answer (@a error says).
+/// Starts it on an empty page and connects to the page (Node's: connects
+/// to its inspector). NO: it did not start or did not answer (@a error says).
 - (BOOL)start:(NSError **)error;
 /// A command to the page; @a completion gets its result, or nil and what
 /// the browser said was wrong.
 - (void)send:(NSString *)method params:(nullable NSDictionary *)params
   completion:(nullable void (^)(NSDictionary *_Nullable result, NSString *_Nullable problem))completion;
-/// Ends it, and removes its profile.
+/// Ends it, and removes its profile (Node's: lets go of it).
 - (void)stop;
 
 @end

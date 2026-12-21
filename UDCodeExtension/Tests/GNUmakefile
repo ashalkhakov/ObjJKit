@@ -17,8 +17,8 @@ BUNDLE_NAME = ObjectiveJTests
 ObjectiveJTests_STANDARD_INSTALL = no
 
 ObjectiveJTests_OBJC_FILES = \
-	OJUCommandsTests.m \
 	OJUProjectTests.m \
+	OJUCommandsTests.m \
 	OJUTests.m \
 	../OJUBrowserDebugger.m \
 	../OJUBuildSystem.m \
@@ -29,7 +29,6 @@ ObjectiveJTests_OBJC_FILES = \
 	../OJUTestRunner.m
 ObjectiveJTests_RESOURCE_FILES = \
 	../Resources/LanguageInfo.plist \
-	../Resources/OJUMenu.xib \
 	../Resources/OJUNewClass.xib \
 	../Resources/OJUNewProject.xib \
 	../Resources/highlights-objj.scm \

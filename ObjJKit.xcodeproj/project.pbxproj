@@ -46,7 +46,6 @@
 		5A30C3A08333D19374D234C5 /* OJUNewClassDialog.m */ = { isa = PBXBuildFile; fileRef = B068C22474CE2BC4ACCE423A /* OJUNewClassDialog.m */; };
 		5E391D0D84C15F85C6945025 /* OJLanguageServer.m */ = { isa = PBXBuildFile; fileRef = 89835E554470647AA3251F24 /* OJLanguageServer.m */; };
 		61676A133D97F506EB60ADA5 /* OJToolchainTests.m */ = { isa = PBXBuildFile; fileRef = CEF31347F37DC44AF70274F3 /* OJToolchainTests.m */; };
-		62462699E3D99CADFDA1C7B8 /* OJUMenu.xib */ = { isa = PBXBuildFile; fileRef = 8A67185D96E465F2C7C5183D /* OJUMenu.xib */; };
 		6520976783B78B84EC3B5B6F /* OJToolchain.h */ = { isa = PBXBuildFile; fileRef = 2B918DFB58601335158FF506 /* OJToolchain.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		67346B90F6141D26244721A9 /* OJDefines.h */ = { isa = PBXBuildFile; fileRef = 9BF6F7F04543EBFC8F89DF7C /* OJDefines.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		67ED9939940B3AAAE7FAC191 /* OJRenaming.m */ = { isa = PBXBuildFile; fileRef = 96CEECBB69FECEDD5AB813B6 /* OJRenaming.m */; };
@@ -87,7 +86,6 @@
 		C2ED57A5837A19E07F334277 /* OJCompletion.m */ = { isa = PBXBuildFile; fileRef = EA4E39E4B9ADED167FBD37B7 /* OJCompletion.m */; };
 		C382C373C15071F1FE5C1A87 /* OJNavigation.m */ = { isa = PBXBuildFile; fileRef = E8623B474DFDFEB31BA0F9A9 /* OJNavigation.m */; };
 		C5924AD6D0E012BB53454D01 /* outline-objj.scm */ = { isa = PBXBuildFile; fileRef = A745ABCF72B3FA22683E785C /* outline-objj.scm */; };
-		C5E926B8638C5F088907AE40 /* OJUMenu.xib */ = { isa = PBXBuildFile; fileRef = 8A67185D96E465F2C7C5183D /* OJUMenu.xib */; };
 		C6BA5805B386F960F189365C /* OJParser.h */ = { isa = PBXBuildFile; fileRef = AD7D636F6828A91D1E0370BB /* OJParser.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		C99FCF8559958EFCF340FBFD /* OJTemplate.h */ = { isa = PBXBuildFile; fileRef = 4B14D6DF992E6D9F61A79C68 /* OJTemplate.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		CA7C532CF070475EBC626CE1 /* OJToolchain.m */ = { isa = PBXBuildFile; fileRef = E0CCF0D17E2DCB90E75F8566 /* OJToolchain.m */; };
@@ -248,7 +246,6 @@
 		8811FB0150759B4616A43417 /* OJSourceFiles.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJSourceFiles.m; path = "Source/objj-dap/OJSourceFiles.m"; sourceTree = "<group>"; };
 		8811FB0150759B4616A43416 /* OJSourceMap.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJSourceMap.m; path = "Source/objj-dap/OJSourceMap.m"; sourceTree = "<group>"; };
 		89835E554470647AA3251F24 /* OJLanguageServer.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OJLanguageServer.m; path = "Source/objj-lsp/OJLanguageServer.m"; sourceTree = "<group>"; };
-		8A67185D96E465F2C7C5183D /* OJUMenu.xib */ = { isa = PBXFileReference; lastKnownFileType = file.xib; name = OJUMenu.xib; path = UDCodeExtension/Resources/OJUMenu.xib; sourceTree = "<group>"; };
 		8C290C9FC306A21020F29C6F /* OJUNewClass.xib */ = { isa = PBXFileReference; lastKnownFileType = file.xib; name = OJUNewClass.xib; path = UDCodeExtension/Resources/OJUNewClass.xib; sourceTree = "<group>"; };
 		8CBF1D5D603FDF0058E75F4E /* ObjectiveJTests.xctest */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ObjectiveJTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E7BC888842144C957A9E8AD /* main.m */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = main.m; path = "Source/objj-lsp/main.m"; sourceTree = "<group>"; };
@@ -515,7 +512,6 @@
 				5D6767F9E43CA59DB976609C /* OJUCommands.m */,
 				FB48B3570C9ADD1BDE163ADE /* OJUExtension.h */,
 				151AD2FEA5C5B667DA28166B /* OJUExtension.m */,
-				8A67185D96E465F2C7C5183D /* OJUMenu.xib */,
 				8C290C9FC306A21020F29C6F /* OJUNewClass.xib */,
 				B3EABCEA7F757FF53BAAA67F /* OJUNewClassDialog.h */,
 				B068C22474CE2BC4ACCE423A /* OJUNewClassDialog.m */,
@@ -719,7 +715,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AAC18C1396234F450FE98695 /* LanguageInfo.plist */,
-				62462699E3D99CADFDA1C7B8 /* OJUMenu.xib */,
 				8DA55714213FBACC11B21C16 /* OJUNewClass.xib */,
 				75567474665B149181E7C9CC /* OJUNewProject.xib */,
 				3B8B0B825D3A549CCE530D87 /* highlights-objj.scm */,
@@ -742,7 +737,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				52C0B3DDBCB4A961FC846A2B /* LanguageInfo.plist */,
-				C5E926B8638C5F088907AE40 /* OJUMenu.xib */,
 				F9995D8FD57AE38D73521E64 /* OJUNewClass.xib */,
 				CCD8057AD65BC32733FA9416 /* OJUNewProject.xib */,
 				2686B817188399DFD2AEAAE7 /* highlights-objj.scm */,

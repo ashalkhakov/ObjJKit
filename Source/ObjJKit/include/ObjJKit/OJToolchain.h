@@ -20,10 +20,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<Class> *)classes;
 /// The one @a project uses: the one its settings name, else the first
 /// that builds it, else (a project with nothing to build: no Jakefile, its
-/// page compiles its files) the first that serves it; nil: none.
-+ (nullable OJToolchain *)toolchainForProject:(OJProject *)project;
+/// page compiles its files) the first that serves it; nil: none (or no
+/// project).
++ (nullable OJToolchain *)toolchainForProject:(nullable OJProject *)project;
 /// The same, its tools looked for in @a folders and no others.
-+ (nullable OJToolchain *)toolchainForProject:(OJProject *)project toolFolders:(NSArray<NSString *> *)folders;
++ (nullable OJToolchain *)toolchainForProject:(nullable OJProject *)project toolFolders:(NSArray<NSString *> *)folders;
 /// The first installed, for what is done without a project (making one).
 + (nullable OJToolchain *)installedToolchain;
 
@@ -61,6 +62,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSArray<NSString *> *)testCommandForProject:(OJProject *)project
                                                   files:(nullable NSArray<NSString *> *)files
                                                   tests:(nullable NSDictionary<NSString *, NSArray<NSString *> *> *)tests;
+/// What the test command's environment has when its tests are debugged:
+/// what runs them waits, before it starts, for a debugger on @a port of
+/// this machine (Node's inspector); nil: its tests can't be debugged.
+- (nullable NSDictionary<NSString *, NSString *> *)testEnvironmentDebuggedAtPort:(uint16_t)port;
 /// The folders of what its test runner gives every test file unimported,
 /// as sources (ojtest's OJUnit, with OJTestCase); none: it is not there.
 - (NSArray<NSString *> *)testLibraryFoldersForProject:(nullable OJProject *)project;
@@ -89,6 +94,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Cappuccino 1.x, npm's @objj/cappuccino: jake, ojtest, capp.
 @interface OJNodeToolchain : OJToolchain
 @end
+
+/// A port of this machine nothing listens on now; 0: none could be had.
+OBJJKIT_EXPORT uint16_t OJFreeLocalPort(void);
 
 /// @a command as one line a POSIX shell (and MSYS2's) reads as its words.
 OBJJKIT_EXPORT NSString *OJShellCommandLine(NSArray<NSString *> *command);

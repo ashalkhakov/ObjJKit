@@ -21,14 +21,13 @@ ObjectiveJ_STANDARD_INSTALL = no
 ObjectiveJ_OBJC_FILES = \
 	OJUBrowserDebugger.m \
 	OJUBuildSystem.m \
-	OJUCommands.m \
 	OJUExtension.m \
 	OJUNewClassDialog.m \
 	OJUNewProjectDialog.m \
+	OJUCommands.m \
 	OJUTestRunner.m
 ObjectiveJ_RESOURCE_FILES = \
 	Resources/LanguageInfo.plist \
-	Resources/OJUMenu.xib \
 	Resources/OJUNewClass.xib \
 	Resources/OJUNewProject.xib \
 	Resources/highlights-objj.scm \

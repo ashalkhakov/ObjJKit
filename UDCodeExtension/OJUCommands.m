@@ -7,53 +7,60 @@
 #import "OJUNewProjectDialog.h"
 #import "OJUNewClassDialog.h"
 #import <ObjJKit/ObjJKit.h>
-#import <objc/runtime.h>
 
-@implementation OJUCommands {
-    __weak id<UDWorkbench> _workbench;
+NSString *const OJUNewProjectCommand = @"objj.newProject";
+NSString *const OJUNewClassCommand = @"objj.newClass";
+
+@implementation OJUCommands
+
++ (void)registerCommands {
+    UDCommandRegistry *commands = [UDCommandRegistry sharedRegistry];
+    [commands registerCommand:OJUNewProjectCommand handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        return [OJUCommands makeProjectForWorkbench:workbench];
+    }];
+    [commands registerCommand:OJUNewClassCommand handler:^id(id<UDWorkbench> workbench, NSArray *arguments) {
+        return [OJUCommands makeClassForWorkbench:workbench];
+    }];
 }
 
-- (instancetype)initWithWorkbench:(id<UDWorkbench>)workbench {
-    if (!(self = [super init])) return nil;
-    _workbench = workbench;
-    NSNib *nib = [[NSNib alloc] initWithNibNamed:@"OJUMenu" bundle:[NSBundle bundleForClass:[OJUCommands class]]];
-    [nib instantiateWithOwner:self topLevelObjects:NULL];
-    _menuItems = [_menu.itemArray copy];
-    [_menu removeAllItems];
-    return self;
+/// What can't be made, told in @a workbench's window (else on its own).
++ (void)_tell:(NSString *)message detail:(NSString *)detail workbench:(nullable id<UDWorkbench>)workbench {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = message;
+    alert.informativeText = detail;
+    if (workbench.window) [alert beginSheetModalForWindow:(NSWindow *)workbench.window modalDelegate:nil didEndSelector:NULL contextInfo:NULL];
+    else [alert runModal];
 }
 
-- (OJProject *)project {
-    NSURL *folder = _workbench.project.folderURL;
-    return folder ? [OJProject projectAtURL:folder] : nil;
-}
-
-- (BOOL)validateMenuItem:(NSMenuItem *)item {
-    if (sel_isEqual(item.action, @selector(newProject:))) return [OJToolchain installedToolchain] != nil;
-    if (sel_isEqual(item.action, @selector(newClass:))) return self.project != nil;
-    return YES;
-}
-
-- (IBAction)newProject:(id)sender {
++ (nullable NSURL *)makeProjectForWorkbench:(nullable id<UDWorkbench>)workbench {
     OJToolchain *toolchain = [OJToolchain installedToolchain];
-    if (!toolchain) return;
-    // beside the window's project, else in the user's documents
-    NSString *location = _workbench.project.folderURL.path.stringByDeletingLastPathComponent
+    if (!toolchain) {
+        [self _tell:@"No Cappuccino toolchain is installed." detail:@"Install Cappuccino, then make the project again." workbench:workbench];
+        return nil;
+    }
+    NSString *location = workbench.project.folderURL.URLByDeletingLastPathComponent.path
         ?: NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSHomeDirectory();
     OJUNewProjectDialog *dialog = [[OJUNewProjectDialog alloc] initWithToolchain:toolchain location:location];
-    if ([dialog runModal] != NSModalResponseOK || !dialog.madeProject) return;
-    // a folder shown is a project opened, in a window of its own
-    [_workbench showURL:dialog.madeProject.folderURL];
+    if ([dialog runModal] != NSModalResponseOK || !dialog.madeProject) return nil;
+    NSURL *folder = dialog.madeProject.folderURL;
+    [[UDCommandRegistry sharedRegistry] executeCommand:@"vscode.openFolder" workbench:workbench arguments:@[ folder ]];
+    return folder;
 }
 
-- (IBAction)newClass:(id)sender {
-    OJProject *project = self.project;
-    if (!project) return;
++ (nullable NSURL *)makeClassForWorkbench:(nullable id<UDWorkbench>)workbench {
+    NSURL *folder = workbench.project.folderURL;
+    OJProject *project = folder ? [OJProject projectAtURL:folder] : nil;
+    if (!project) {
+        [self _tell:@"A Cappuccino class goes in a Cappuccino project." detail:@"Open the project, then make the class in its window." workbench:workbench];
+        return nil;
+    }
     OJToolchain *toolchain = [OJToolchain toolchainForProject:project];
-    NSArray<OJTemplate *> *templates = toolchain ? [toolchain classTemplates] : [OJTemplate classTemplates];
-    OJUNewClassDialog *dialog = [[OJUNewClassDialog alloc] initWithProject:project templates:templates];
-    if ([dialog runModal] != NSModalResponseOK || !dialog.madeFile) return;
-    [_workbench showURL:[NSURL fileURLWithPath:dialog.madeFile]];
+    OJUNewClassDialog *dialog = [[OJUNewClassDialog alloc] initWithProject:project
+                                                                  templates:toolchain ? [toolchain classTemplates] : [OJTemplate classTemplates]];
+    if ([dialog runModal] != NSModalResponseOK || !dialog.madeFile) return nil;
+    NSURL *file = [NSURL fileURLWithPath:dialog.madeFile];
+    [[UDCommandRegistry sharedRegistry] executeCommand:@"vscode.open" workbench:workbench arguments:@[ file ]];
+    return file;
 }
 
 @end
